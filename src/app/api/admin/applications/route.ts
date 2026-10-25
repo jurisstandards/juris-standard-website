@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceRoleClient } from "@/lib/supabase";
 import { createClient } from "@supabase/supabase-js";
+import { sendSubmissionReceiptEmail } from "@/lib/email";
 
 function getAuthClient(req: NextRequest) {
   const authHeader = req.headers.get("authorization");
@@ -57,7 +58,23 @@ export async function POST(req: NextRequest) {
       .single();
 
     if (error) throw error;
-    return NextResponse.json({ success: true, id: data.id });
+
+    // Send official submission confirmation/receipt email to the applicant
+    let emailSent = false;
+    if (data?.contact_email) {
+      emailSent = await sendSubmissionReceiptEmail({
+        id: data.id,
+        contact_email: data.contact_email,
+        contact_name: data.contact_name,
+        firm_name: data.firm_name,
+        firm_type: data.firm_type,
+        applying_for_division: data.applying_for_division,
+        practice_areas: data.practice_areas,
+        submitted_at: data.submitted_at,
+      });
+    }
+
+    return NextResponse.json({ success: true, id: data.id, email_sent: emailSent });
   } catch (err: any) {
     return NextResponse.json({ error: String(err) }, { status: 500 });
   }

@@ -50,7 +50,7 @@ export function EditorialJourney() {
   // Loading state while checking auth
   if (!authChecked) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="juris-form min-h-screen flex items-center justify-center">
         <div className="w-8 h-8 border border-gold-500 border-t-transparent rounded-full animate-spin" />
       </div>
     );
@@ -59,9 +59,9 @@ export function EditorialJourney() {
   // Auth Gate — shown to non-logged-in users
   if (!isLoggedIn) {
     return (
-      <div className="min-h-screen flex items-center justify-center px-6 relative z-10">
+      <div className="juris-form min-h-screen flex items-center justify-center px-6 relative z-10">
         {/* Ambient glow */}
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(212,175,55,0.05)_0%,transparent_65%)] pointer-events-none" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(197,160,89,0.05)_0%,transparent_65%)] pointer-events-none" />
 
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -85,7 +85,7 @@ export function EditorialJourney() {
 
             {/* Icon */}
             <div className="flex items-center justify-center mb-8">
-              <div className="w-14 h-14 rounded-full bg-gold-500/8 border border-gold-500/20 flex items-center justify-center shadow-[0_0_30px_rgba(212,175,55,0.1)]">
+              <div className="w-14 h-14 rounded-full bg-gold-500/8 border border-gold-500/20 flex items-center justify-center shadow-[0_0_30px_rgba(197,160,89,0.1)]">
                 <Lock className="w-6 h-6 text-gold-400/80" strokeWidth={1.5} />
               </div>
             </div>
@@ -109,7 +109,7 @@ export function EditorialJourney() {
             {/* CTA */}
             <Link
               href={`/login?redirect=/enter-the-index`}
-              className="group flex items-center justify-center gap-3 w-full py-4 bg-gradient-to-r from-gold-600 to-gold-400 text-[#050505] text-[0.65rem] font-bold uppercase tracking-[0.25em] hover:from-gold-500 hover:to-gold-300 transition-all duration-300 rounded-[2px] shadow-[0_4px_20px_rgba(212,175,55,0.2)]"
+              className="jf-btn-primary group flex items-center justify-center gap-3 w-full py-4 text-[0.65rem] font-bold uppercase tracking-[0.25em] rounded-[2px]"
             >
               Login to Continue
               <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
@@ -128,7 +128,7 @@ export function EditorialJourney() {
   }
 
   return (
-    <div className="flex-1 w-full flex flex-col relative">
+    <div className="juris-form flex-1 w-full flex flex-col relative">
       {/* Sidebar Stepper - Left Column (Hidden on Welcome/Confirmation) */}
       <SidebarStepper />
 

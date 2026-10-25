@@ -265,7 +265,7 @@ export function ProgrammeSelection() {
               exit={{ opacity: 0, y: 20, scale: 0.95 }}
               className="fixed bottom-12 left-0 right-12 lg:right-24 z-50 flex justify-end pointer-events-none"
             >
-              <div className="flex pointer-events-auto items-center p-2 bg-[#111]/80 backdrop-blur-xl border border-white/10 rounded-full shadow-[0_15px_40px_rgba(0,0,0,0.8),0_0_20px_rgba(212,175,55,0.15)] overflow-hidden">
+              <div className="flex pointer-events-auto items-center p-2 bg-[#111]/80 backdrop-blur-xl border border-white/10 rounded-full shadow-[0_15px_40px_rgba(0,0,0,0.8),0_0_20px_rgba(197,160,89,0.15)] overflow-hidden">
                 <div className="pl-6 pr-4 py-2 border-r border-white/10">
                   <span className="text-neutral-300 text-sm font-medium">
                     {selectedPracticeAreas.length} <span className="hidden sm:inline">area(s) selected</span>
@@ -274,7 +274,7 @@ export function ProgrammeSelection() {
                 
                 <button
                   onClick={() => setStage('editorial_profile')}
-                  className="group relative inline-flex items-center justify-center px-8 py-3 ml-2 font-semibold uppercase tracking-[0.2em] text-[0.65rem] md:text-xs transition-all duration-300 rounded-full overflow-hidden bg-gold-500/10 text-white border border-gold-500/30 hover:border-gold-400 hover:bg-gold-500/20"
+                  className="jf-btn-primary group relative inline-flex items-center justify-center px-8 py-3 ml-2 font-bold uppercase tracking-[0.2em] text-[0.65rem] md:text-xs rounded-full overflow-hidden"
                 >
                   <span className="relative z-10 flex items-center">
                     Continue

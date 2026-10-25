@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 @theme {
+  --color-gold-600: #A8864A;
   --color-gold-500: #D4AF37;
   --color-gold-400: #E5C07B;
   --color-gold-300: #F3E2A9;
@@ -191,4 +192,70 @@ body {
 
 .btn-secondary-ultra:active {
   transform: translateY(0px);
+}
+
+
+/* =====================================================================
+   SUBMISSION FORM ("Enter the Index") — UNIFIED BRONZE-GOLD SYSTEM
+   Every gold-* utility inside .juris-form resolves to one consistent
+   bronze-gold family (no yellow), so buttons, borders, labels,
+   progress bars and the sidebar stepper all share a single tone.
+   ===================================================================== */
+.juris-form {
+  --color-gold-600: #9C7A40;
+  --color-gold-500: #C5A059; /* primary bronze-gold */
+  --color-gold-400: #CDAA68;
+  --color-gold-300: #D6B983;
+  --color-gold-200: #E3CDA4;
+  --color-gold-100: #F3EADA;
+}
+
+@layer components {
+  /* Primary action — solid bronze-gold */
+  .jf-btn-primary {
+    background: linear-gradient(135deg, #A8864A 0%, #C5A059 50%, #A8864A 100%);
+    background-size: 200% 100%;
+    background-position: 0% 0%;
+    color: #0A0A0A;
+    border: 1px solid #C5A059;
+    box-shadow: 0 6px 22px rgba(197, 160, 89, 0.16);
+    transition: background-position 0.5s ease, box-shadow 0.3s ease, transform 0.15s ease, opacity 0.3s ease;
+    cursor: pointer;
+  }
+  .jf-btn-primary:hover {
+    background-position: 100% 0%;
+    box-shadow: 0 10px 30px rgba(197, 160, 89, 0.28);
+  }
+  .jf-btn-primary:active { transform: scale(0.985); }
+  .jf-btn-primary:focus-visible {
+    outline: 2px solid rgba(197, 160, 89, 0.6);
+    outline-offset: 3px;
+  }
+  .jf-btn-primary:disabled {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.10);
+    color: rgba(255, 255, 255, 0.35);
+    box-shadow: none;
+    cursor: not-allowed;
+  }
+
+  /* Secondary action — bronze-gold outline */
+  .jf-btn-outline {
+    background: rgba(197, 160, 89, 0.04);
+    color: #E3CDA4;
+    border: 1px solid rgba(197, 160, 89, 0.35);
+    transition: all 0.3s ease;
+    cursor: pointer;
+  }
+  .jf-btn-outline:hover {
+    background: rgba(197, 160, 89, 0.10);
+    border-color: #C5A059;
+    color: #F3EADA;
+    box-shadow: 0 0 20px rgba(197, 160, 89, 0.12);
+  }
+  .jf-btn-outline:active { transform: scale(0.985); }
+  .jf-btn-outline:focus-visible {
+    outline: 2px solid rgba(197, 160, 89, 0.6);
+    outline-offset: 3px;
+  }
 }

@@ -119,30 +119,58 @@ export default function Home() {
                 </div>
                 
 
-                <div className="flex items-center space-x-3 mb-6">
-                  <ShieldCheck className="w-4 h-4 text-gold-400" strokeWidth={1.5} />
-                  <span className="text-[0.55rem] uppercase tracking-[0.25em] text-neutral-400 font-medium">
-                    TRUSTED BY LEGAL LEADERS IN 150+ COUNTRIES
-                  </span>
-                </div>
-                
-                {/* Core Pillars Bar (Sleek & Thin) */}
-                <div className="w-full max-w-4xl bg-[#0a0a0a]/80 backdrop-blur-xl border border-white/10 rounded-full flex flex-row items-center justify-between px-4 py-3 shadow-[0_8px_30px_rgba(0,0,0,0.4)] relative mb-12">
-                  <div className="absolute inset-0 bg-gradient-to-r from-gold-500/0 via-gold-500/5 to-gold-500/0 rounded-full pointer-events-none" />
-
-                  {[
-                    { icon: Scale, title: "INDEPENDENT" },
-                    { icon: Award, title: "MERIT-BASED" },
-                    { icon: Globe, title: "GLOBAL REACH" },
-                    { icon: Users, title: "PEER VALIDATED" },
-                  ].map((pillar, i) => (
-                    <div key={i} className="flex items-center space-x-2.5 flex-1 justify-center border-r border-white/5 last:border-0 group cursor-default px-2">
-                      <pillar.icon className="w-3.5 h-3.5 text-gold-500/70 group-hover:text-gold-400 transition-colors flex-shrink-0" strokeWidth={1.5} />
-                      <span className="text-[0.55rem] md:text-[0.65rem] uppercase tracking-[0.25em] text-white/60 group-hover:text-white/90 transition-colors font-medium whitespace-nowrap">
-                        {pillar.title}
-                      </span>
+                {/* Institutional Trust & Core Pillars Strip */}
+                <div className="w-full max-w-3xl mb-12">
+                  {/* Trust Eyebrow Header */}
+                  <div className="flex items-center gap-3 mb-3">
+                    <div className="flex items-center justify-center w-5 h-5 rounded-[2px] bg-gold-500/10 border border-gold-500/30 shadow-[0_0_10px_rgba(212,175,55,0.15)]">
+                      <ShieldCheck className="w-3 h-3 text-gold-400" strokeWidth={1.75} />
                     </div>
-                  ))}
+                    <span className="text-[0.58rem] uppercase tracking-[0.28em] text-gold-300/90 font-medium">
+                      TRUSTED BY LEGAL LEADERS IN 150+ COUNTRIES
+                    </span>
+                    <div className="flex-1 h-[1px] bg-gradient-to-r from-gold-500/25 via-white/5 to-transparent" />
+                  </div>
+
+                  {/* Architectural 4-Pillar Console Bar */}
+                  <div className="relative rounded-[2px] bg-gradient-to-b from-[#11100d]/95 via-[#0b0a08]/95 to-[#070706]/95 backdrop-blur-2xl border border-gold-500/20 shadow-[0_20px_50px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.05)] overflow-hidden">
+                    {/* Top specular gold hairline */}
+                    <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-gold-400/50 to-transparent pointer-events-none" />
+                    {/* Subtle ambient gold glow */}
+                    <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(212,175,55,0.06)_0%,_transparent_70%)] pointer-events-none" />
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-white/[0.07] relative z-10">
+                      {[
+                        { icon: Scale, code: "01", label: "GOVERNANCE", title: "INDEPENDENT" },
+                        { icon: Award, code: "02", label: "METHODOLOGY", title: "MERIT-BASED" },
+                        { icon: Globe, code: "03", label: "JURISDICTION", title: "GLOBAL REACH" },
+                        { icon: Users, code: "04", label: "AUTHORITY", title: "PEER VALIDATED" },
+                      ].map((pillar, i) => (
+                        <div
+                          key={i}
+                          className="group relative flex items-center gap-3 px-3.5 py-3.5 transition-all duration-300 hover:bg-gradient-to-b hover:from-gold-500/[0.08] hover:to-transparent cursor-default"
+                        >
+                          {/* Hover bottom accent line */}
+                          <div className="absolute bottom-0 left-3 right-3 h-[1px] bg-gradient-to-r from-transparent via-gold-400/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+
+                          {/* Framed Gold Icon Emblem */}
+                          <div className="w-7 h-7 rounded-[2px] bg-gradient-to-br from-gold-500/15 via-gold-500/5 to-transparent border border-gold-500/25 group-hover:border-gold-400/50 flex items-center justify-center flex-shrink-0 shadow-[inset_0_0_8px_rgba(212,175,55,0.08)] transition-all duration-300">
+                            <pillar.icon className="w-3.5 h-3.5 text-gold-400 group-hover:text-gold-300 transition-colors" strokeWidth={1.5} />
+                          </div>
+
+                          {/* Structured Two-Tier Typography */}
+                          <div className="flex flex-col min-w-0">
+                            <span className="text-[0.46rem] uppercase tracking-[0.22em] text-gold-400/65 group-hover:text-gold-400/90 transition-colors font-medium leading-none mb-1 whitespace-nowrap">
+                              {pillar.code} · {pillar.label}
+                            </span>
+                            <span className="text-[0.62rem] md:text-[0.65rem] uppercase tracking-[0.16em] text-white/90 group-hover:text-white transition-colors font-semibold leading-none whitespace-nowrap">
+                              {pillar.title}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 </div>
           </div>
           
@@ -151,23 +179,28 @@ export default function Home() {
       </section>
 
       {/* 3. The Juris Standard Index - Premium 6-Card Layout */}
-      <section className="py-24 relative z-10">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(197,160,89,0.03)_0%,_transparent_50%)] pointer-events-none" />
+      <section className="py-24 relative z-10 border-t border-white/[0.06] bg-gradient-to-b from-[#060504] via-[#040404] to-[#050505]">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(212,175,55,0.06)_0%,_transparent_60%)] pointer-events-none" />
         
         <div className="w-full px-6 md:px-12 lg:px-20 xl:px-24 2xl:px-32 max-w-[2000px] mx-auto relative">
           
           {/* Header Row */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between mb-12 border-b border-white/[0.05] pb-6 gap-6">
-            <div className="flex items-center gap-4">
-              <Menu className="w-6 h-6 text-gold-500/80" strokeWidth={1.5} />
-              <h2 className="font-serif text-2xl md:text-3xl lg:text-4xl text-white/95 tracking-wide uppercase">
-                THE JURIS STANDARD INDEX<sup className="text-[0.5em] ml-0.5">™</sup>
+          <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 border-b border-white/10 pb-6 gap-6">
+            <div>
+              <div className="flex items-center gap-3 mb-2.5">
+                <div className="w-8 h-[1px] bg-gold-400 shadow-[0_0_8px_rgba(212,175,55,0.8)]" />
+                <span className="text-[0.6rem] uppercase tracking-[0.28em] text-gold-400 font-semibold">
+                  SIX DEFINITIVE RECOGNITION DIVISIONS · 2026 EDITION
+                </span>
+              </div>
+              <h2 className="font-serif text-3xl md:text-4xl lg:text-[2.6rem] text-white tracking-wide uppercase font-light leading-tight">
+                THE JURIS STANDARD INDEX<sup className="text-[0.45em] ml-1 text-gold-400">™</sup>
               </h2>
             </div>
             
             <Link 
               href="/juris-index"
-              className="group flex items-center gap-3 text-xs md:text-sm font-medium uppercase tracking-[0.2em] text-white/50 hover:text-gold-400 transition-colors"
+              className="group inline-flex items-center gap-3 px-6 py-3 rounded-sm bg-gold-500/10 hover:bg-gold-500/20 border border-gold-500/35 hover:border-gold-400 text-[0.65rem] font-semibold uppercase tracking-[0.24em] text-gold-300 hover:text-gold-200 transition-all duration-300 self-start md:self-auto"
             >
               EXPLORE THE INDEX
               <ArrowRight className="w-4 h-4 transform group-hover:translate-x-1 transition-transform" />
@@ -175,50 +208,62 @@ export default function Home() {
           </div>
 
           {/* Premium Cards Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 xl:gap-6 w-full">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 xl:gap-5 w-full">
             <PremiumIndexCard 
+              number="01"
               topLabel="LAW FIRM"
               mainLabel="EXCELLENCE™"
+              subtitle="Institutional Practice"
               href="/juris-index/law-firms"
-              imageSrc="/images/trophy_law_firm.jpg"
+              imageSrc="/images/trophy_law_firm.jpg?v=2"
             />
             <PremiumIndexCard 
+              number="02"
               topLabel="CORPORATE"
               mainLabel="ELITE™"
+              subtitle="M&A & Transactional"
               href="/juris-index/professionals/corporate-elite"
-              imageSrc="/images/trophy_corporate_elite.jpg"
+              imageSrc="/images/trophy_corporate_elite.jpg?v=2"
             />
             <PremiumIndexCard 
+              number="03"
               topLabel="LITIGATION"
-              mainLabel="MASTER™"
+              mainLabel="MASTERS™"
+              subtitle="Disputes & Arbitration"
               href="/juris-index/professionals/litigation-masters"
-              imageSrc="/images/trophy_litigation_master.jpg"
+              imageSrc="/images/trophy_litigation_master.jpg?v=2"
             />
             <PremiumIndexCard 
+              number="04"
               topLabel="WOMEN"
               mainLabel="LEADERS™"
+              subtitle="Vanguard Counsel"
               href="/juris-index/professionals/women-leaders"
-              imageSrc="/images/trophy_women_leaders.jpg"
+              imageSrc="/images/trophy_women_leaders.jpg?v=2"
             />
             <PremiumIndexCard 
+              number="05"
               topLabel="FUTURE"
               mainLabel="LEADERS™"
+              subtitle="Next-Gen Partners"
               href="/juris-index/professionals/future-leaders"
-              imageSrc="/images/trophy_future_leaders.jpg"
+              imageSrc="/images/trophy_future_leaders.jpg?v=2"
             />
             <PremiumIndexCard
+              number="06"
               topLabel="LEGAL"
               mainLabel="INNOVATORS™"
+              subtitle="AI & Legal Technology"
               href="/juris-index/legal-innovation"
-              imageSrc="/images/trophy_legal_innovators.jpg"
+              imageSrc="/images/trophy_legal_innovators.jpg?v=2"
             />
           </div>
 
           {/* Footer Badge */}
-          <div className="mt-16 flex items-center justify-center gap-3 opacity-60">
-            <ShieldCheck className="w-4 h-4 text-gold-500" strokeWidth={1.5} />
-            <span className="text-[0.65rem] md:text-xs uppercase tracking-[0.3em] font-medium text-white/70">
-              TRUSTED BY LEGAL LEADERS IN 150+ COUNTRIES
+          <div className="mt-14 flex items-center justify-center gap-3 opacity-80">
+            <ShieldCheck className="w-4 h-4 text-gold-400" strokeWidth={1.5} />
+            <span className="text-[0.62rem] md:text-xs uppercase tracking-[0.28em] font-medium text-neutral-300">
+              INDEPENDENTLY VERIFIED · TRUSTED BY LEGAL LEADERS IN 150+ COUNTRIES
             </span>
           </div>
 

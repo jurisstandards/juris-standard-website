@@ -20,6 +20,8 @@ const navLinks = [
   { name: "About", href: "/about" },
 ];
 
+const ADMIN_EMAILS = ["jurisstandard@gmail.com"];
+
 export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const pathname = usePathname();
@@ -27,6 +29,7 @@ export function Navbar() {
   const { currentStage, setStage } = useSubmissionStore();
 
   const [user, setUser] = useState<any>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
   const [showCountryDropdown, setShowCountryDropdown] = useState(false);
   const { selectedCountry, setCountry, hasAutoDetected, setAutoDetected } = useCountryStore();
@@ -63,12 +66,34 @@ export function Navbar() {
   }, []);
 
   useEffect(() => {
+    const evaluateAdmin = async (currentUser: any) => {
+      if (!currentUser) {
+        setIsAdmin(false);
+        return;
+      }
+      const email = (currentUser.email ?? "").toLowerCase();
+      if (ADMIN_EMAILS.includes(email)) {
+        setIsAdmin(true);
+        return;
+      }
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", currentUser.id)
+        .maybeSingle();
+      setIsAdmin(profile?.role?.toLowerCase() === "admin");
+    };
+
     supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user ?? null);
+      const currentUser = session?.user ?? null;
+      setUser(currentUser);
+      evaluateAdmin(currentUser);
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
+      const currentUser = session?.user ?? null;
+      setUser(currentUser);
+      evaluateAdmin(currentUser);
     });
 
     return () => subscription.unsubscribe();
@@ -243,10 +268,12 @@ export function Navbar() {
                       <User className="w-3.5 h-3.5" />
                       My Profile
                     </Link>
-                    <Link href="/admin" onClick={() => setShowDropdown(false)} className="flex items-center gap-3 px-4 py-2.5 text-[0.65rem] uppercase tracking-widest text-[#CBAA69]/80 hover:text-[#CBAA69] hover:bg-[#CBAA69]/5 transition-colors border-t border-white/5">
-                      <LayoutDashboard className="w-3.5 h-3.5" />
-                      Admin Panel
-                    </Link>
+                    {isAdmin && (
+                      <Link href="/admin" onClick={() => setShowDropdown(false)} className="flex items-center gap-3 px-4 py-2.5 text-[0.65rem] uppercase tracking-widest text-[#CBAA69]/80 hover:text-[#CBAA69] hover:bg-[#CBAA69]/5 transition-colors border-t border-white/5">
+                        <LayoutDashboard className="w-3.5 h-3.5" />
+                        Admin Panel
+                      </Link>
+                    )}
                     <button onClick={handleLogout} className="w-full flex items-center gap-3 px-4 py-2.5 text-[0.65rem] uppercase tracking-widest text-red-400/80 hover:text-red-400 hover:bg-red-400/5 transition-colors border-t border-white/5 text-left">
                       <LogOut className="w-3.5 h-3.5" />
                       Sign Out

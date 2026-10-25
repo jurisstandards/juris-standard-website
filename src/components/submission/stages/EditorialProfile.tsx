@@ -1,7 +1,7 @@
 import { useSubmissionStore, ProfileData, Track } from "@/lib/submissionStore";
 import { motion, AnimatePresence } from "framer-motion";
 import { CheckCircle2, ChevronRight, UploadCloud, Edit2, ChevronLeft, AlertCircle } from "lucide-react";
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { cn } from "@/lib/utils";
 
 type SectionKey = keyof ProfileData;
@@ -224,6 +224,24 @@ export function EditorialProfile() {
 
   const sections = getSections(selectedTrack);
 
+  const getFieldErrors = (section: SectionKey): string | null => {
+    const id = profileData.identity as unknown as Record<string, string>;
+    const pr = profileData.practice as unknown as Record<string, string>;
+    const pre = (profileData as unknown as Record<string, Record<string, string>>).presence || {};
+    const checks: [string, string][] = [];
+    if (section === 'identity') {
+      checks.push(['Contact Email', id.email], ['Email Address', id.email], ['Mobile Number', id.mobile]);
+      if (selectedTrack === 'law_firm_excellence') checks.push(['Year Established', id.yearEstablished]);
+    }
+    if (section === 'practice' && selectedTrack !== 'law_firm_excellence' && selectedTrack !== 'legal_innovation') checks.push(['Years of Practice', pr.yearsOfPractice]);
+    // Presence links (website, LinkedIn, publications) are optional - no format enforcement.
+    for (const [label, val] of checks) {
+      const err = validateField(label, val);
+      if (err) return err;
+    }
+    return null;
+  };
+
   const validateSection = (section: SectionKey): boolean => {
     switch (section) {
       case 'identity':
@@ -270,6 +288,11 @@ export function EditorialProfile() {
       setError("Please fill in all mandatory fields before continuing.");
       return;
     }
+    const fieldErr = getFieldErrors(current);
+    if (fieldErr) {
+      setError(fieldErr);
+      return;
+    }
 
     if (!completedSections.includes(current)) {
       setCompletedSections([...completedSections, current]);
@@ -295,7 +318,7 @@ export function EditorialProfile() {
       )}
       <button 
         onClick={onClick}
-        className="group relative inline-flex items-center justify-center px-6 py-3 bg-transparent border border-gold-500/30 text-white text-[0.6rem] md:text-[0.65rem] font-semibold uppercase tracking-[0.25em] rounded-sm overflow-hidden transition-colors duration-300 hover:border-gold-400 hover:bg-gold-500/5 shadow-[0_0_15px_rgba(212,175,55,0.05)] hover:shadow-[0_0_25px_rgba(212,175,55,0.15)]"
+        className="jf-btn-primary group relative inline-flex items-center justify-center px-7 py-3.5 text-[0.6rem] md:text-[0.65rem] font-bold uppercase tracking-[0.25em] rounded-[2px] overflow-hidden"
       >
         <span className="relative z-10 flex items-center">
           {text}
@@ -562,7 +585,7 @@ export function EditorialProfile() {
                 >
                   <div className="relative h-[3px] w-full rounded-full bg-white/5 overflow-hidden">
                     <div className={`absolute inset-0 h-full rounded-full transition-all duration-700 ease-out ${
-                      isActive ? 'bg-gradient-to-r from-gold-600 to-gold-400 shadow-[0_0_10px_rgba(212,175,55,0.6)]' : 
+                      isActive ? 'bg-gradient-to-r from-gold-600 to-gold-400 shadow-[0_0_10px_rgba(197,160,89,0.6)]' : 
                       isCompleted || isPast ? 'bg-gold-500/40 group-hover:bg-gold-500/60' : 
                       'bg-transparent'
                     }`} />
@@ -593,7 +616,7 @@ export function EditorialProfile() {
             })}
           </div>
           {/* Active Section Box */}
-          <div className="bg-gradient-to-b from-[#141414] to-[#0a0a0a] border border-white/[0.06] rounded-xl shadow-sm p-6 lg:p-8 relative overflow-hidden">
+          <div className="bg-gradient-to-b from-[#141414] to-[#0a0a0a] border border-white/[0.06] rounded-xl shadow-sm p-6 lg:p-8 pb-24 relative">
             <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-gold-500/30 to-transparent" />
             <AnimatePresence mode="wait">
               <motion.div
@@ -635,20 +658,67 @@ function Label({ label, required }: { label: string, required?: boolean }) {
   );
 }
 
+// ---- Field validation helpers ----
+const EMAIL_REGEX = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*\.[A-Za-z]{2,}$/;
+
+function validateField(label: string, rawValue: string): string | null {
+  const value = (rawValue || '').trim();
+  if (!value) return null; // emptiness is handled by required-field check
+  const l = label.toLowerCase();
+
+  if (l.includes('email')) {
+    if (!EMAIL_REGEX.test(value) || value.includes('..')) {
+      return 'Please enter a valid email address (e.g. name@example.com).';
+    }
+  }
+  if (l.includes('mobile') || l.includes('phone')) {
+    const compact = value.replace(/[\s\-().]/g, '');
+    if (!/^\+?\d+$/.test(compact)) return 'Phone number can contain digits only.';
+    const indian = compact.replace(/^(\+91|91|0)(?=\d{10}$)/, '');
+    if (/^[6-9]\d{9}$/.test(indian)) return null;
+    if (/^\+\d{8,15}$/.test(compact) && !compact.startsWith('+91')) return null; // international
+    return 'Please enter a valid 10-digit mobile number (or include country code, e.g. +44...).';
+  }
+  if (l === 'year established') {
+    const y = Number(value);
+    if (!/^\d{4}$/.test(value) || y < 1800 || y > new Date().getFullYear()) {
+      return `Please enter a valid 4-digit year (1800 - ${new Date().getFullYear()}).`;
+    }
+  }
+  if (l === 'years of practice') {
+    const y = Number(value);
+    if (!/^\d{1,2}$/.test(value) || y > 70) return 'Please enter a valid number of years (0 - 70).';
+  }
+  // Official Website / LinkedIn / Publications are optional free-text; no format validation.
+  return null;
+}
+
 function Input({ label, value, onChange, required }: { label: string, value: string, onChange: (val: string) => void, required?: boolean }) {
+  const [touched, setTouched] = useState(false);
+  const fieldError = touched ? validateField(label, value) : null;
+  const l = label.toLowerCase();
+  const inputType = l.includes('email') ? 'email' : (l.includes('mobile') || l.includes('phone')) ? 'tel' : 'text';
+  const inputMode = inputType === 'tel' ? 'tel' : (l === 'year established' || l === 'years of practice') ? 'numeric' : undefined;
   return (
     <div className="flex flex-col">
       <Label label={label} required={required} />
       <input 
-        type="text" 
+        type={inputType}
+        inputMode={inputMode}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="bg-[#111]/80 backdrop-blur-md border border-white/10 rounded-md px-3 py-2.5 text-white text-sm focus:outline-none focus:border-gold-500/60 focus:ring-1 focus:ring-gold-500/20 transition-all duration-300 shadow-inner"
+        onBlur={() => setTouched(true)}
+        aria-invalid={!!fieldError}
+        className={`bg-[#111]/80 backdrop-blur-md border rounded-md px-3 py-2.5 text-white text-sm focus:outline-none focus:ring-1 transition-all duration-300 shadow-inner ${fieldError ? 'border-red-500/60 focus:border-red-500/70 focus:ring-red-500/20' : 'border-white/10 focus:border-gold-500/60 focus:ring-gold-500/20'}`}
       />
+      {fieldError && (
+        <span className="flex items-center gap-1.5 text-red-500/90 text-[0.65rem] mt-1.5 pl-1">
+          <AlertCircle className="w-3 h-3 shrink-0" />{fieldError}
+        </span>
+      )}
     </div>
   );
 }
-
 function SelectInput({ label, value, onChange, options, required, placeholder }: { label: string, value: string, onChange: (val: string) => void, options: string[], required?: boolean, placeholder?: string }) {
   const [isOpen, setIsOpen] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
@@ -657,6 +727,13 @@ function SelectInput({ label, value, onChange, options, required, placeholder }:
     ? options.filter(opt => opt.toLowerCase().includes(value.toLowerCase())) 
     : options;
 
+  const wrapRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (isOpen && wrapRef.current) {
+      setTimeout(() => wrapRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+    }
+  }, [isOpen]);
+
   const handleSelect = (opt: string) => {
     onChange(opt);
     setIsTyping(false);
@@ -664,7 +741,7 @@ function SelectInput({ label, value, onChange, options, required, placeholder }:
   };
 
   return (
-    <div className="flex flex-col relative">
+    <div ref={wrapRef} className="flex flex-col relative">
       <Label label={label} required={required} />
       <div className="relative">
         <input 
