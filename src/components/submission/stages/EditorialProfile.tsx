@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { CheckCircle2, ChevronRight, UploadCloud, Edit2, ChevronLeft, AlertCircle } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import { cn } from "@/lib/utils";
+import { supabase } from "@/lib/supabase";
 
 type SectionKey = keyof ProfileData;
 
@@ -514,9 +515,9 @@ export function EditorialProfile() {
             <div className="space-y-6">
               <p className="text-white/40 text-xs font-light mb-4">Upload supporting documentation for your firm's submission.</p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <FileUpload label="Firm Logo / Photograph" onUpload={() => updateProfileData('documents', { photoUploaded: true })} uploaded={profileData.documents.photoUploaded} required />
-                <FileUpload label="Representative Work" onUpload={() => updateProfileData('documents', { workUploaded: true })} uploaded={profileData.documents.workUploaded} />
-                <FileUpload label="Supporting Documents" onUpload={() => updateProfileData('documents', { suppUploaded: true })} uploaded={profileData.documents.suppUploaded} />
+                <FileUpload label="Firm Logo / Photograph" docKey="photo" onUpload={(ok) => updateProfileData('documents', { photoUploaded: ok })} uploaded={profileData.documents.photoUploaded} required />
+                <FileUpload label="Representative Work" docKey="work" onUpload={(ok) => updateProfileData('documents', { workUploaded: ok })} uploaded={profileData.documents.workUploaded} />
+                <FileUpload label="Supporting Documents" docKey="supp" onUpload={(ok) => updateProfileData('documents', { suppUploaded: ok })} uploaded={profileData.documents.suppUploaded} />
               </div>
               <ContinueButton onClick={() => handleContinue('documents', 'review')} text="Review Editorial Submission" />
             </div>
@@ -527,10 +528,10 @@ export function EditorialProfile() {
           <div className="space-y-6">
             <p className="text-white/40 text-xs font-light mb-4">Upload supporting documentation for your submission.</p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <FileUpload label="Professional Photograph" onUpload={() => updateProfileData('documents', { photoUploaded: true })} uploaded={profileData.documents.photoUploaded} required />
-              <FileUpload label="Curriculum Vitae" onUpload={() => updateProfileData('documents', { cvUploaded: true })} uploaded={profileData.documents.cvUploaded} required />
-              <FileUpload label="Representative Work" onUpload={() => updateProfileData('documents', { workUploaded: true })} uploaded={profileData.documents.workUploaded} />
-              <FileUpload label="Supporting Documents" onUpload={() => updateProfileData('documents', { suppUploaded: true })} uploaded={profileData.documents.suppUploaded} />
+              <FileUpload label="Professional Photograph" docKey="photo" onUpload={(ok) => updateProfileData('documents', { photoUploaded: ok })} uploaded={profileData.documents.photoUploaded} required />
+              <FileUpload label="Curriculum Vitae" docKey="cv" onUpload={(ok) => updateProfileData('documents', { cvUploaded: ok })} uploaded={profileData.documents.cvUploaded} required />
+              <FileUpload label="Representative Work" docKey="work" onUpload={(ok) => updateProfileData('documents', { workUploaded: ok })} uploaded={profileData.documents.workUploaded} />
+              <FileUpload label="Supporting Documents" docKey="supp" onUpload={(ok) => updateProfileData('documents', { suppUploaded: ok })} uploaded={profileData.documents.suppUploaded} />
             </div>
             <ContinueButton onClick={() => handleContinue('documents', 'review')} text="Review Editorial Submission" />
           </div>
@@ -836,31 +837,111 @@ function TextArea({ label, value, onChange, required }: { label: string, value: 
   );
 }
 
-function FileUpload({ label, onUpload, uploaded, required }: { label: string, onUpload: () => void, uploaded: boolean, required?: boolean }) {
+const DOC_ACCEPT: Record<string, string> = {
+  photo: "image/jpeg,image/png,image/webp",
+  cv: "application/pdf,.doc,.docx",
+  work: "application/pdf,.doc,.docx,image/jpeg,image/png,image/webp",
+  supp: "application/pdf,.doc,.docx,image/jpeg,image/png,image/webp",
+};
+
+function formatSize(bytes: number) {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function FileUpload({ label, docKey, onUpload, uploaded, required }: { label: string, docKey: string, onUpload: (ok: boolean) => void, uploaded: boolean, required?: boolean }) {
+  const { uploadedFiles, setUploadedFile } = useSubmissionStore();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const stored = (uploadedFiles ?? {})[docKey];
+  // If a file path is not stored (old session), do not trust the "uploaded" flag
+  const isUploaded = uploaded && !!stored;
+
+  const handleFile = async (file: File | undefined) => {
+    if (!file) return;
+    setErr(null);
+    if (file.size > 10 * 1024 * 1024) { setErr("File is too large (max 10 MB)."); return; }
+    setBusy(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error("Your session expired. Please log in again.");
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("kind", docKey);
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${session.access_token}` },
+        body: fd,
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Upload failed. Please try again.");
+      setUploadedFile(docKey, json.file);
+      onUpload(true);
+    } catch (e: any) {
+      setErr(e?.message || "Upload failed.");
+    } finally {
+      setBusy(false);
+      if (inputRef.current) inputRef.current.value = "";
+    }
+  };
+
+  const handleRemove = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setUploadedFile(docKey, null);
+    onUpload(false);
+  };
+
   return (
     <div className="flex flex-col relative">
       <Label label={label} required={required} />
-      <div 
-        onClick={onUpload}
-        className={`mt-1 border border-dashed rounded-lg p-5 flex flex-col items-center justify-center cursor-pointer transition-all duration-300 ${
-          uploaded 
-            ? 'border-gold-500/40 bg-gold-500/5 hover:bg-gold-500/10' 
+      <input
+        ref={inputRef}
+        type="file"
+        accept={DOC_ACCEPT[docKey]}
+        className="hidden"
+        onChange={(e) => handleFile(e.target.files?.[0])}
+      />
+      <div
+        onClick={() => !busy && inputRef.current?.click()}
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => { e.preventDefault(); if (!busy) handleFile(e.dataTransfer.files?.[0]); }}
+        className={`mt-1 border border-dashed rounded-lg p-5 flex flex-col items-center justify-center cursor-pointer transition-all duration-300 text-center ${
+          isUploaded
+            ? 'border-gold-500/40 bg-gold-500/5 hover:bg-gold-500/10'
             : 'border-white/10 bg-[#111]/40 hover:border-white/30 hover:bg-[#111]/80'
         }`}
       >
-        {uploaded ? (
+        {busy ? (
+          <>
+            <div className="w-6 h-6 border-2 border-gold-400 border-t-transparent rounded-full animate-spin mb-3" />
+            <span className="text-white/60 text-sm">Uploading...</span>
+          </>
+        ) : isUploaded ? (
           <>
             <CheckCircle2 className="w-6 h-6 text-gold-400 mb-3" />
-            <span className="text-white text-sm font-medium">Document uploaded</span>
-            <span className="text-white/40 text-[0.65rem] mt-1">Click to replace</span>
+            <span className="text-white text-sm font-medium break-all max-w-full">{stored.name}</span>
+            <span className="text-white/40 text-[0.65rem] mt-1">{formatSize(stored.size)} · Uploaded securely</span>
+            <div className="flex items-center gap-4 mt-3">
+              <span className="text-gold-400/80 text-[0.62rem] uppercase tracking-widest">Click to replace</span>
+              <button type="button" onClick={handleRemove} className="text-red-400/80 hover:text-red-400 text-[0.62rem] uppercase tracking-widest">Remove</button>
+            </div>
           </>
         ) : (
           <>
             <UploadCloud className="w-6 h-6 text-white/30 mb-3" />
-            <span className="text-white/50 text-sm">Click to upload document</span>
+            <span className="text-white/50 text-sm">Click or drag a file to upload</span>
+            <span className="text-white/30 text-[0.6rem] mt-1">
+              {docKey === "photo" ? "JPG, PNG or WEBP" : "PDF, DOC, DOCX or image"} · max 10 MB
+            </span>
           </>
         )}
       </div>
+      {err && (
+        <span className="flex items-center gap-1.5 text-red-500/90 text-[0.65rem] mt-1.5 pl-1">
+          <AlertCircle className="w-3 h-3 shrink-0" />{err}
+        </span>
+      )}
     </div>
   );
 }

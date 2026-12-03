@@ -5,52 +5,91 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { LucideIcon } from "lucide-react";
 
-interface NavItem {
+export interface NavItem {
   href: string;
   label: string;
+  sublabel?: string;
   icon: LucideIcon;
   exact?: boolean;
   badge?: number;
+  group?: string;
 }
 
-export default function AdminNavLinks({ items }: { items: NavItem[] }) {
+export default function AdminNavLinks({
+  items,
+  onNavigate,
+}: {
+  items: NavItem[];
+  onNavigate?: () => void;
+}) {
   const pathname = usePathname();
 
-  return (
-    <>
-      {items.map((item) => {
-        const isActive = item.exact
-          ? pathname === item.href
-          : pathname.startsWith(item.href);
-        const Icon = item.icon;
+  // Group items while preserving order
+  const groups: { name: string; list: NavItem[] }[] = [];
+  items.forEach((item) => {
+    const gName = item.group || "Navigation";
+    const existing = groups.find((g) => g.name === gName);
+    if (existing) existing.list.push(item);
+    else groups.push({ name: gName, list: [item] });
+  });
 
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            className={cn(
-              "flex items-center gap-3 px-3.5 py-3 rounded-md text-[0.82rem] uppercase tracking-[0.1em] font-semibold transition-all duration-150 group relative",
-              isActive
-                ? "bg-gradient-to-r from-[#CBAA69]/25 to-[#CBAA69]/5 text-[#F0D898] border-l-[3px] border-[#CBAA69] shadow-sm"
-                : "text-white/75 hover:text-white hover:bg-white/[0.08] border-l-[3px] border-transparent"
-            )}
-          >
-            <Icon
-              className={cn(
-                "w-[18px] h-[18px] flex-shrink-0 transition-colors",
-                isActive ? "text-[#F0D898]" : "text-white/65 group-hover:text-white"
-              )}
-              strokeWidth={1.8}
-            />
-            <span>{item.label}</span>
-            {item.badge !== undefined && item.badge > 0 && (
-              <span className="ml-auto w-5 h-5 rounded-full bg-amber-400 text-[#101217] text-[0.72rem] font-bold flex items-center justify-center">
-                {item.badge > 99 ? "99+" : item.badge}
-              </span>
-            )}
-          </Link>
-        );
-      })}
-    </>
+  return (
+    <div className="flex flex-col gap-6">
+      {groups.map((grp) => (
+        <div key={grp.name}>
+          <p className="text-[10px] uppercase tracking-[0.28em] text-[#C5A059]/70 px-3.5 mb-2 font-semibold">
+            {grp.name}
+          </p>
+          <div className="flex flex-col gap-1">
+            {grp.list.map((item) => {
+              const isActive = item.exact
+                ? pathname === item.href
+                : pathname.startsWith(item.href);
+              const Icon = item.icon;
+
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={onNavigate}
+                  className={cn(
+                    "flex items-center gap-3 px-3.5 py-2.5 rounded-[3px] transition-all duration-200 group relative border",
+                    isActive
+                      ? "bg-gradient-to-r from-[#C5A059]/20 via-[#C5A059]/[0.07] to-transparent border-[#C5A059]/45 text-white shadow-[0_4px_20px_rgba(197,160,89,0.08)]"
+                      : "border-transparent text-white/60 hover:text-white hover:bg-white/[0.04]"
+                  )}
+                >
+                  {isActive && (
+                    <span className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] bg-[#C5A059] rounded-r" />
+                  )}
+                  <Icon
+                    className={cn(
+                      "w-4 h-4 shrink-0 transition-colors",
+                      isActive ? "text-[#E3CDA4]" : "text-white/45 group-hover:text-[#C5A059]"
+                    )}
+                    strokeWidth={1.6}
+                  />
+                  <div className="flex flex-col min-w-0 flex-1">
+                    <span className="text-xs font-medium tracking-wide truncate">
+                      {item.label}
+                    </span>
+                    {item.sublabel && (
+                      <span className="text-[9.5px] text-white/35 truncate">
+                        {item.sublabel}
+                      </span>
+                    )}
+                  </div>
+                  {item.badge !== undefined && item.badge > 0 && (
+                    <span className="ml-auto px-1.5 py-0.5 min-w-[20px] rounded-full bg-[#C5A059] text-[#050505] text-[10px] font-bold flex items-center justify-center">
+                      {item.badge > 99 ? "99+" : item.badge}
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }

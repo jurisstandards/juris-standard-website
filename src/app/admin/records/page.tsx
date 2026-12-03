@@ -1,23 +1,41 @@
 "use client";
 
-import { DIVISIONS, CATEGORIES, stripTM, tierForCategory } from "@/lib/adminConstants";
-
 export const dynamic = "force-dynamic";
 
-import { useState, useEffect, useCallback } from "react";
+import { Suspense, useState, useEffect, useCallback, useMemo } from "react";
+import { useSearchParams } from "next/navigation";
+import { DIVISIONS, CATEGORIES, stripTM, tierForCategory } from "@/lib/adminConstants";
 import {
   Plus, Check, AlertCircle, Trash2, ExternalLink, ArrowRight,
-  RefreshCw, Search, Loader2, FileText, Eye, EyeOff,
+  RefreshCw, Search, Loader2, FileText, Eye, EyeOff, Edit3, X, Save,
 } from "lucide-react";
 
 interface JurisRecord {
-  id: string; recognitionId: string; name: string; type: string;
-  division: string; category: string; tier: string; year: string;
-  location: string; jurisdiction: string; practiceAreas: string[];
-  status: string; badge: string; logoType: string; whyThisRecord: string;
+  id: string;
+  recognitionId: string;
+  name: string;
+  type: string;
+  division: string;
+  category: string;
+  tier: string;
+  year: string;
+  location: string;
+  jurisdiction: string;
+  practiceAreas: string[];
+  status: string;
+  badge: string;
+  logoType: string;
+  whyThisRecord: string;
   sort_order: number | null;
   is_visible: boolean;
-  firmInfo: { founded?: string; size?: string; description?: string };
+  firmInfo: {
+    firm_name?: string;
+    designation?: string;
+    founded?: string;
+    size?: string;
+    description?: string;
+    photo_url?: string;
+  };
   recognitionHistory: { year: string; division: string; category: string }[];
   relatedRecords: { name: string; type: string; id: string }[];
 }
@@ -27,133 +45,335 @@ function slugify(str: string) {
 }
 
 const EMPTY_RECORD = {
-  name: "", type: "law_firm", division: DIVISIONS[0],
-  category: CATEGORIES[DIVISIONS[0]][0], tier: "01", year: new Date().getFullYear().toString(),
-  location: "", jurisdiction: "India", status: "active", whyThisRecord: "",
-  practiceAreasStr: "", firmInfo: { founded: "", size: "", description: "" },
+  name: "",
+  type: "law_firm",
+  division: DIVISIONS[0],
+  category: CATEGORIES[DIVISIONS[0]][0],
+  year: "2027",
+  location: "",
+  jurisdiction: "India",
+  status: "active",
+  whyThisRecord: "",
+  practiceAreasStr: "",
+  firmInfo: {
+    firm_name: "",
+    designation: "",
+    founded: "",
+    size: "",
+    description: "",
+    photo_url: "",
+  },
 };
 
-const fieldClass = "w-full bg-[#15171c] border border-white/15 text-white text-[0.95rem] px-4 py-3 focus:outline-none focus:border-[#CBAA69]/40 placeholder:text-white/40 rounded-[3px] transition-colors";
-const labelClass = "text-[0.72rem] uppercase tracking-[0.2em] text-white/65 block mb-1.5";
+const fieldClass =
+  "w-full bg-[#050505] border border-white/15 text-white text-xs px-3.5 py-2.5 focus:outline-none focus:border-[#C5A059]/60 placeholder:text-white/35 rounded-[2px] transition-colors";
+const labelClass =
+  "text-[10px] uppercase tracking-[0.2em] text-[#C5A059] block mb-1.5 font-semibold";
 
-export default function AdminRecordsPage() {
+function getPublicUrl(r: JurisRecord) {
+  if (r.type === "law_firm" || r.division?.startsWith("Law Firm")) {
+    return `/juris-index/law-firms/${r.id}`;
+  }
+  if (r.division?.toLowerCase().includes("legal innovation")) {
+    return `/juris-index/legal-innovation/${r.id}`;
+  }
+  const slug = (r.division || "")
+    .toLowerCase()
+    .replace(/[™\s]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+  return `/juris-index/professionals/${slug}/${r.id}`;
+}
+
+function AdminRecordsInner() {
+  const searchParams = useSearchParams();
+  const initialTab = searchParams.get("tab") === "create" ? "create" : "list";
+  const initialDiv = searchParams.get("division") || "all";
+
   const [records, setRecords] = useState<JurisRecord[]>([]);
   const [loading, setLoading] = useState(true);
-  const [view, setView] = useState<"list" | "create">("list");
+  const [view, setView] = useState<"list" | "create">(initialTab);
+  const [divisionFilter, setDivisionFilter] = useState<string>(initialDiv);
   const [search, setSearch] = useState("");
   const [form, setForm] = useState({ ...EMPTY_RECORD });
+  const [editingRecord, setEditingRecord] = useState<JurisRecord | null>(null);
+  const [editPracticeStr, setEditPracticeStr] = useState("");
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
+  const [toast, setToast] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast((prev) => (prev === msg ? null : prev)), 3000);
+  };
 
   const fetchRecords = useCallback(async () => {
     setLoading(true);
     try {
       const res = await fetch("/api/admin/records");
-      setRecords(await res.json());
-    } catch (e) { console.error(e); }
+      const data = await res.json();
+      setRecords(Array.isArray(data) ? data : []);
+    } catch (e) {
+      console.error(e);
+    }
     setLoading(false);
   }, []);
 
-  useEffect(() => { fetchRecords(); }, [fetchRecords]);
+  useEffect(() => {
+    fetchRecords();
+  }, [fetchRecords]);
 
-  const filtered = records.filter(r =>
-    !search || r.name.toLowerCase().includes(search.toLowerCase()) ||
-    r.division.toLowerCase().includes(search.toLowerCase()) ||
-    r.category.toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = useMemo(() => {
+    return records.filter((r) => {
+      if (divisionFilter !== "all" && r.division !== divisionFilter) return false;
+      if (search.trim()) {
+        const q = search.toLowerCase().trim();
+        const hit =
+          (r.name || "").toLowerCase().includes(q) ||
+          (r.division || "").toLowerCase().includes(q) ||
+          (r.category || "").toLowerCase().includes(q) ||
+          (r.location || "").toLowerCase().includes(q) ||
+          (r.recognitionId || "").toLowerCase().includes(q);
+        if (!hit) return false;
+      }
+      return true;
+    });
+  }, [records, divisionFilter, search]);
 
   const handlePublish = async () => {
-    if (!form.name || !form.location) { setError("Name and Location are required."); return; }
-    setSaving(true); setError("");
-    const id = slugify(form.name);
-    const recognitionId = `JS-${form.division?.slice(0, 3).toUpperCase().replace(/ /g, "")}-${form.year}-${String(records.length + 1).padStart(3, "0")}`;
+    if (!form.name || !form.location) {
+      setError("Name and Location are required.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    const id = `${slugify(form.name)}-${form.year}`;
+    const recognitionId = `JS-${form.division
+      ?.slice(0, 3)
+      .toUpperCase()
+      .replace(/ /g, "")}-${form.year}-${String(records.length + 1).padStart(3, "0")}`;
+
     const record: JurisRecord = {
-      id, recognitionId, name: form.name, type: form.type,
-      division: form.division, category: form.category,
-      tier: tierForCategory(form.division, form.category), year: form.year,
-      location: form.location, jurisdiction: form.jurisdiction,
-      practiceAreas: (form.practiceAreasStr || "").split(",").map(s => s.trim()).filter(Boolean),
-      status: form.status, badge: `RECOGNISED - ${form.year}`, logoType: "text",
-      whyThisRecord: form.whyThisRecord, firmInfo: form.firmInfo,
-      sort_order: null, is_visible: true,
-      recognitionHistory: [], relatedRecords: [],
+      id,
+      recognitionId,
+      name: form.name,
+      type: form.type,
+      division: form.division,
+      category: form.category,
+      tier: tierForCategory(form.division, form.category),
+      year: form.year,
+      location: form.location,
+      jurisdiction: form.jurisdiction,
+      practiceAreas: (form.practiceAreasStr || "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
+      status: form.status,
+      badge: `RECOGNISED · ${form.year}`,
+      logoType: "text",
+      whyThisRecord: form.whyThisRecord,
+      firmInfo: form.firmInfo,
+      sort_order: null,
+      is_visible: true,
+      recognitionHistory: [],
+      relatedRecords: [],
     };
+
     try {
       const res = await fetch("/api/admin/records", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(record),
       });
       if (!res.ok) throw new Error(await res.text());
-      setSaved(true); setTimeout(() => setSaved(false), 3000);
-      setForm({ ...EMPTY_RECORD }); setView("list"); fetchRecords();
-    } catch (e) { setError(String(e)); }
+      showToast("Record published live!");
+      setForm({ ...EMPTY_RECORD });
+      setView("list");
+      fetchRecords();
+    } catch (e: any) {
+      setError(e?.message || String(e));
+    }
     setSaving(false);
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm(`Delete record "${id}"?`)) return;
-    await fetch(`/api/admin/records?id=${id}`, { method: "DELETE" });
-    fetchRecords();
+  const openEditModal = (r: JurisRecord) => {
+    setEditingRecord(structuredClone(r));
+    setEditPracticeStr((r.practiceAreas || []).join(", "));
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editingRecord) return;
+    setSaving(true);
+    try {
+      const res = await fetch("/api/admin/records", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: editingRecord.id,
+          name: editingRecord.name,
+          type: editingRecord.type,
+          division: editingRecord.division,
+          category: editingRecord.category,
+          year: editingRecord.year,
+          location: editingRecord.location,
+          jurisdiction: editingRecord.jurisdiction,
+          status: editingRecord.status,
+          practiceAreas: editPracticeStr
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean),
+          whyThisRecord: editingRecord.whyThisRecord,
+          firmInfo: editingRecord.firmInfo,
+        }),
+      });
+      if (!res.ok) throw new Error(await res.text());
+      setEditingRecord(null);
+      showToast("Record updated.");
+      fetchRecords();
+    } catch (e: any) {
+      showToast("Error: " + (e?.message || String(e)));
+    }
+    setSaving(false);
   };
 
   return (
-    <div className="p-8">
+    <div className="p-6 md:p-8 lg:p-10 max-w-[1600px] mx-auto">
+      {toast && (
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 bg-[#0e0c08] border border-[#C5A059]/55 text-[#E3CDA4] text-xs rounded-[2px] shadow-2xl">
+          <Check className="w-4 h-4 text-[#C5A059]" />
+          <span>{toast}</span>
+        </div>
+      )}
+
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8 pb-6 border-b border-white/[0.08]">
         <div>
-          <h1 className="text-3xl font-serif font-medium text-white tracking-wide">Records</h1>
-          <p className="text-[0.76rem] uppercase tracking-[0.25em] text-white/65 mt-1">
-            {records.length} total published records
+          <span className="text-[10px] uppercase tracking-[0.28em] text-[#C5A059] font-semibold block mb-1.5">
+            Official Registry Database
+          </span>
+          <h1 className="text-2xl md:text-3xl font-serif text-white tracking-wide">
+            Index Records Manager
+          </h1>
+          <p className="text-xs text-white/50 mt-1 font-light">
+            {records.length} published records · Change category tiers, set display rank (1, 2, 3...), hide/show or edit any entry.
           </p>
         </div>
-        <div className="flex items-center gap-3">
-          <button onClick={fetchRecords}
-            className="flex items-center gap-2 px-4 py-2 text-[0.76rem] uppercase tracking-[0.2em] text-white/65 border border-white/15 hover:border-white/25 hover:text-white transition-all rounded-[3px]">
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+
+        <div className="flex items-center gap-3 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={fetchRecords}
+            className="p-2.5 border border-white/15 hover:border-[#C5A059]/45 text-white/70 hover:text-white rounded-[2px] transition-colors cursor-pointer"
+            title="Refresh records"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
           </button>
-          <button onClick={() => setView(view === "create" ? "list" : "create")}
-            className="flex items-center gap-2 px-5 py-2 bg-[#CBAA69]/12 border border-[#CBAA69]/35 text-[#CBAA69] text-[0.8rem] uppercase tracking-[0.15em] hover:bg-[#CBAA69]/20 hover:border-[#CBAA69]/55 transition-all rounded-[3px]">
-            <Plus className="w-3.5 h-3.5" />
-            {view === "create" ? "Cancel" : "Create New Record"}
+          <button
+            type="button"
+            onClick={() => setView(view === "create" ? "list" : "create")}
+            className="jf-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-[11px] font-bold uppercase tracking-[0.2em] rounded-[2px]"
+          >
+            <Plus className="w-4 h-4" />
+            <span>{view === "create" ? "Back to Records" : "Create New Record"}</span>
           </button>
         </div>
       </div>
 
       {view === "list" && (
         <>
-          {/* Search */}
-          <div className="relative mb-5">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/65" strokeWidth={1.5} />
-            <input
-              className="w-full bg-[#1c1f26] border border-white/15 text-white text-[0.95rem] pl-11 pr-4 py-3 focus:outline-none focus:border-[#CBAA69]/30 placeholder:text-white/40 rounded-[3px] transition-colors"
-              placeholder="Search records by name, division, category..."
-              value={search} onChange={e => setSearch(e.target.value)}
-            />
+          {/* Division Filter Pills + Search */}
+          <div className="flex flex-col gap-4 mb-6">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setDivisionFilter("all")}
+                className={`px-3.5 py-2 rounded-[2px] text-[10.5px] uppercase tracking-[0.15em] font-semibold border cursor-pointer transition-all ${
+                  divisionFilter === "all"
+                    ? "bg-[#C5A059]/18 border-[#C5A059]/60 text-white"
+                    : "bg-[#0a0a0a] border-white/10 text-white/55 hover:text-white"
+                }`}
+              >
+                All Divisions ({records.length})
+              </button>
+              {DIVISIONS.map((d) => {
+                const count = records.filter((r) => r.division === d).length;
+                const active = divisionFilter === d;
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setDivisionFilter(d)}
+                    className={`px-3.5 py-2 rounded-[2px] text-[10.5px] uppercase tracking-[0.15em] font-semibold border cursor-pointer transition-all ${
+                      active
+                        ? "bg-[#C5A059]/18 border-[#C5A059]/60 text-white"
+                        : "bg-[#0a0a0a] border-white/10 text-white/55 hover:text-white"
+                    }`}
+                  >
+                    {stripTM(d)} ({count})
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="relative">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#C5A059]" />
+              <input
+                className="w-full bg-[#0a0a0a] border border-white/12 text-white text-xs pl-11 pr-10 py-3 focus:outline-none focus:border-[#C5A059]/50 placeholder:text-white/35 rounded-[2px]"
+                placeholder="Search records by name, city, division, category or Record ID..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-white/40 hover:text-white"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
           </div>
 
-          {/* Table */}
           {loading ? (
-            <div className="flex items-center justify-center py-20">
-              <Loader2 className="w-6 h-6 text-white/65 animate-spin" />
+            <div className="flex items-center justify-center py-24">
+              <Loader2 className="w-6 h-6 text-[#C5A059] animate-spin" />
             </div>
           ) : filtered.length === 0 ? (
-            <div className="py-20 text-center border border-white/15 rounded-lg bg-[#1c1f26]">
-              <FileText className="w-8 h-8 text-white/65 mx-auto mb-3" strokeWidth={1} />
-              <p className="text-white/65 text-[0.95rem] font-light">{search ? "No records match your search." : "No records yet."}</p>
+            <div className="py-20 text-center border border-white/10 rounded-[3px] bg-[#0a0a0a]">
+              <FileText className="w-8 h-8 text-white/30 mx-auto mb-3" strokeWidth={1.2} />
+              <p className="text-white/50 text-sm">
+                {search || divisionFilter !== "all"
+                  ? "No records match your current filter."
+                  : "No published records yet."}
+              </p>
             </div>
           ) : (
-          <div className="bg-[#1c1f26] border border-white/15 rounded-lg overflow-hidden">
-              {/* Table Header */}
-              <div className="grid grid-cols-[1fr_180px_60px_80px_100px_90px] gap-4 px-5 py-3 border-b border-white/15 bg-[#252932]">
-                {["Name", "Division · Category", "Year", "Status", "Pos.", "Actions"].map((h, i) => (
-                  <div key={i} className="text-[0.72rem] uppercase tracking-[0.15em] text-white/65 font-medium">{h}</div>
-                ))}
-              </div>
-              <div className="divide-y divide-white/15">
-                {filtered.map(r => (
-                  <RecordRow key={r.id} r={r} onRefresh={fetchRecords} />
-                ))}
+            <div className="bg-[#0a0a0a] border border-white/10 rounded-[3px] overflow-x-auto">
+              <div className="min-w-[880px]">
+                <div className="grid grid-cols-[1.4fr_220px_70px_90px_110px_115px] gap-4 px-5 py-3.5 border-b border-white/[0.08] bg-[#0d0d0d]">
+                  {["Record / ID", "Division & Category Band", "Year", "Status", "Order & Vis.", "Actions"].map(
+                    (h) => (
+                      <div
+                        key={h}
+                        className="text-[10px] uppercase tracking-[0.18em] text-[#C5A059]/85 font-semibold"
+                      >
+                        {h}
+                      </div>
+                    )
+                  )}
+                </div>
+                <div className="divide-y divide-white/[0.06]">
+                  {filtered.map((r) => (
+                    <RecordRow
+                      key={r.id}
+                      r={r}
+                      onRefresh={fetchRecords}
+                      onEdit={() => openEditModal(r)}
+                      onToast={showToast}
+                    />
+                  ))}
+                </div>
               </div>
             </div>
           )}
@@ -161,99 +381,399 @@ export default function AdminRecordsPage() {
       )}
 
       {view === "create" && (
-        <div className="bg-[#1c1f26] border border-white/15 rounded-lg p-6">
-          <div className="flex items-center justify-between mb-6">
-            <div>
-              <h2 className="text-base font-serif font-light text-white">Create New Record</h2>
-              <p className="text-[0.72rem] uppercase tracking-widest text-white/65 mt-0.5">
-                Manually publish a new recognition record
-              </p>
-            </div>
+        <div className="bg-[#0a0a0a] border border-white/12 rounded-[3px] p-6 md:p-8 max-w-4xl">
+          <div className="mb-6 pb-4 border-b border-white/[0.08]">
+            <h2 className="text-lg font-serif text-white">Create &amp; Publish Official Record</h2>
+            <p className="text-xs text-white/45 mt-1">
+              Add a recognised law firm, counsel or legal innovator directly to the live Index.
+            </p>
           </div>
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div className="md:col-span-2">
-              <label className={labelClass}>Name *</label>
-              <input className={fieldClass} placeholder="e.g. Khaitan & Co" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
-              {form.name && <p className="mt-1 text-[0.72rem] text-white/65 font-mono">URL: /juris-index/law-firms/{slugify(form.name)}</p>}
+              <label className={labelClass}>Recognised Name *</label>
+              <input
+                className={fieldClass}
+                placeholder="e.g. Khaitan & Co or Senior Counsel Name"
+                value={form.name}
+                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+              />
             </div>
+
             <div>
-              <label className={labelClass}>Type</label>
-              <select className={fieldClass} value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))}>
+              <label className={labelClass}>Entity Type</label>
+              <select
+                className={fieldClass}
+                value={form.type}
+                onChange={(e) => setForm((f) => ({ ...f, type: e.target.value }))}
+              >
                 <option value="law_firm">Law Firm</option>
-                <option value="professional">Professional</option>
-                <option value="organisation">Organisation</option>
+                <option value="professional">Legal Professional</option>
+                <option value="organisation">LegalTech / Organisation</option>
               </select>
             </div>
+
             <div>
-              <label className={labelClass}>Division</label>
-              <select className={fieldClass} value={form.division} onChange={e => setForm(f => ({ ...f, division: e.target.value, category: CATEGORIES[e.target.value]?.[0] || "" }))}>
-                {DIVISIONS.map(d => <option key={d} value={d}>{stripTM(d)}</option>)}
+              <label className={labelClass}>Division *</label>
+              <select
+                className={fieldClass}
+                value={form.division}
+                onChange={(e) =>
+                  setForm((f) => ({
+                    ...f,
+                    division: e.target.value,
+                    category: CATEGORIES[e.target.value]?.[0] || "",
+                  }))
+                }
+              >
+                {DIVISIONS.map((d) => (
+                  <option key={d} value={d}>
+                    {stripTM(d)}
+                  </option>
+                ))}
               </select>
             </div>
+
             <div>
-              <label className={labelClass}>Category</label>
-              <select className={fieldClass} value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))}>
-                {(CATEGORIES[form.division] || []).map(c => <option key={c} value={c}>{stripTM(c)}</option>)}
+              <label className={labelClass}>Category Band *</label>
+              <select
+                className={fieldClass}
+                value={form.category}
+                onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
+              >
+                {(CATEGORIES[form.division] || []).map((c) => (
+                  <option key={c} value={c}>
+                    {stripTM(c)}
+                  </option>
+                ))}
               </select>
             </div>
+
             <div>
-              <label className={labelClass}>Year</label>
-              <input className={fieldClass} type="number" placeholder="2027" value={form.year} onChange={e => setForm(f => ({ ...f, year: e.target.value }))} />
+              <label className={labelClass}>Recognition Year</label>
+              <input
+                className={fieldClass}
+                type="number"
+                value={form.year}
+                onChange={(e) => setForm((f) => ({ ...f, year: e.target.value }))}
+              />
             </div>
+
             <div>
-              <label className={labelClass}>Location *</label>
-              <input className={fieldClass} placeholder="e.g. Mumbai" value={form.location} onChange={e => setForm(f => ({ ...f, location: e.target.value }))} />
+              <label className={labelClass}>City / Location *</label>
+              <input
+                className={fieldClass}
+                placeholder="e.g. Mumbai"
+                value={form.location}
+                onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))}
+              />
             </div>
+
             <div>
-              <label className={labelClass}>Jurisdiction</label>
-              <input className={fieldClass} placeholder="e.g. India" value={form.jurisdiction} onChange={e => setForm(f => ({ ...f, jurisdiction: e.target.value }))} />
+              <label className={labelClass}>Country / Jurisdiction</label>
+              <input
+                className={fieldClass}
+                placeholder="e.g. India"
+                value={form.jurisdiction}
+                onChange={(e) => setForm((f) => ({ ...f, jurisdiction: e.target.value }))}
+              />
             </div>
+
             <div>
-              <label className={labelClass}>Status</label>
-              <select className={fieldClass} value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}>
-                <option value="active">Active</option>
-                <option value="inactive">Inactive</option>
+              <label className={labelClass}>Firm / Organisation Name (for individuals)</label>
+              <input
+                className={fieldClass}
+                placeholder="e.g. AZB & Partners"
+                value={form.firmInfo.firm_name || ""}
+                onChange={(e) =>
+                  setForm((f) => ({
+                    ...f,
+                    firmInfo: { ...f.firmInfo, firm_name: e.target.value },
+                  }))
+                }
+              />
+            </div>
+
+            <div>
+              <label className={labelClass}>Designation / Role</label>
+              <input
+                className={fieldClass}
+                placeholder="e.g. Managing Partner"
+                value={form.firmInfo.designation || ""}
+                onChange={(e) =>
+                  setForm((f) => ({
+                    ...f,
+                    firmInfo: { ...f.firmInfo, designation: e.target.value },
+                  }))
+                }
+              />
+            </div>
+
+            <div>
+              <label className={labelClass}>Founded Year</label>
+              <input
+                className={fieldClass}
+                placeholder="e.g. 1995"
+                value={form.firmInfo.founded || ""}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, firmInfo: { ...f.firmInfo, founded: e.target.value } }))
+                }
+              />
+            </div>
+
+            <div>
+              <label className={labelClass}>Firm Structure</label>
+              <select
+                className={fieldClass}
+                value={form.firmInfo.size || ""}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, firmInfo: { ...f.firmInfo, size: e.target.value } }))
+                }
+              >
+                <option value="">Select structure</option>
+                <option>Full Service</option>
+                <option>Specialist</option>
+                <option>Boutique</option>
+                <option>Mid Size</option>
               </select>
             </div>
-            <div>
-              <label className={labelClass}>Founded (year)</label>
-              <input className={fieldClass} placeholder="e.g. 1911" value={form.firmInfo?.founded || ""} onChange={e => setForm(f => ({ ...f, firmInfo: { ...f.firmInfo, founded: e.target.value } }))} />
-            </div>
-            <div>
-              <label className={labelClass}>Size</label>
-              <select className={fieldClass} value={form.firmInfo?.size || ""} onChange={e => setForm(f => ({ ...f, firmInfo: { ...f.firmInfo, size: e.target.value } }))}>
-                <option value="">Select size</option>
-                <option>Full Service</option><option>Specialist</option>
-                <option>Boutique</option><option>Mid Size</option>
-              </select>
-            </div>
+
             <div className="md:col-span-2">
               <label className={labelClass}>Practice Areas (comma-separated)</label>
-              <input className={fieldClass} placeholder="Corporate & Commercial, Banking & Finance" value={form.practiceAreasStr} onChange={e => setForm(f => ({ ...f, practiceAreasStr: e.target.value }))} />
+              <input
+                className={fieldClass}
+                placeholder="Corporate & M&A, Banking & Finance, Dispute Resolution"
+                value={form.practiceAreasStr}
+                onChange={(e) => setForm((f) => ({ ...f, practiceAreasStr: e.target.value }))}
+              />
             </div>
+
             <div className="md:col-span-2">
-              <label className={labelClass}>Why This Record</label>
-              <textarea className={`${fieldClass} min-h-[90px] resize-y`} placeholder="Official recognition rationale..." value={form.whyThisRecord} onChange={e => setForm(f => ({ ...f, whyThisRecord: e.target.value }))} />
+              <label className={labelClass}>Editorial Citation / Why Recognised</label>
+              <textarea
+                className={`${fieldClass} min-h-[80px] resize-y`}
+                placeholder="Official editorial rationale..."
+                value={form.whyThisRecord}
+                onChange={(e) => setForm((f) => ({ ...f, whyThisRecord: e.target.value }))}
+              />
             </div>
+
             <div className="md:col-span-2">
-              <label className={labelClass}>About / Description</label>
-              <textarea className={`${fieldClass} min-h-[75px] resize-y`} value={form.firmInfo?.description || ""} onChange={e => setForm(f => ({ ...f, firmInfo: { ...f.firmInfo, description: e.target.value } }))} />
+              <label className={labelClass}>Subtitle / Short Description</label>
+              <input
+                className={fieldClass}
+                placeholder="e.g. Advocates & Solicitors"
+                value={form.firmInfo.description || ""}
+                onChange={(e) =>
+                  setForm((f) => ({
+                    ...f,
+                    firmInfo: { ...f.firmInfo, description: e.target.value },
+                  }))
+                }
+              />
             </div>
           </div>
 
-          {error && <div className="flex items-center gap-2 text-red-400 text-[0.85rem] mt-4"><AlertCircle className="w-4 h-4" />{error}</div>}
-          {saved && <div className="flex items-center gap-2 text-emerald-400 text-[0.85rem] mt-4"><Check className="w-4 h-4" />Record published successfully!</div>}
+          {error && (
+            <div className="flex items-center gap-2 text-red-400 text-xs mt-4">
+              <AlertCircle className="w-4 h-4" />
+              <span>{error}</span>
+            </div>
+          )}
 
-          <div className="flex items-center gap-3 mt-6 pt-5 border-t border-white/15">
-            <button onClick={handlePublish} disabled={saving}
-              className="flex items-center gap-2 px-7 py-3.5 bg-gradient-to-r from-[#CBAA69] to-[#B89552] text-[#101217] text-[0.84rem] font-bold uppercase tracking-[0.15em] hover:from-[#E8D099] hover:to-[#CBAA69] transition-all disabled:opacity-50 rounded-[3px]">
-              {saving ? "Publishing..." : "Publish Record"}
+          <div className="flex items-center gap-3 mt-6 pt-5 border-t border-white/10">
+            <button
+              type="button"
+              onClick={handlePublish}
+              disabled={saving}
+              className="jf-btn-primary inline-flex items-center gap-2 px-7 py-3 text-xs font-bold uppercase tracking-[0.2em] rounded-[2px]"
+            >
+              <span>{saving ? "Publishing..." : "Publish Record"}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
-            <button onClick={() => { setForm({ ...EMPTY_RECORD }); setView("list"); }}
-              className="px-5 py-3.5 border border-white/15 text-white/65 text-[0.84rem] uppercase tracking-[0.15em] hover:border-white/25 hover:text-white transition-colors rounded-[3px]">
+            <button
+              type="button"
+              onClick={() => {
+                setForm({ ...EMPTY_RECORD });
+                setView("list");
+              }}
+              className="px-5 py-3 border border-white/15 text-white/65 text-xs uppercase tracking-[0.16em] hover:text-white rounded-[2px] cursor-pointer"
+            >
               Cancel
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Record Modal */}
+      {editingRecord && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
+          <div className="bg-[#0b0b0b] border border-[#C5A059]/40 rounded-[3px] w-full max-w-2xl shadow-2xl my-8">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-[#0e0e0e]">
+              <div>
+                <span className="text-[10px] uppercase tracking-[0.24em] text-[#C5A059] block">
+                  Edit Official Record
+                </span>
+                <h2 className="font-serif text-lg text-white">{editingRecord.name}</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingRecord(null)}
+                className="p-1.5 text-white/55 hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-4 max-h-[75vh] overflow-y-auto">
+              <div className="sm:col-span-2">
+                <label className={labelClass}>Name</label>
+                <input
+                  className={fieldClass}
+                  value={editingRecord.name}
+                  onChange={(e) =>
+                    setEditingRecord((prev) => (prev ? { ...prev, name: e.target.value } : null))
+                  }
+                />
+              </div>
+
+              <div>
+                <label className={labelClass}>Division</label>
+                <select
+                  className={fieldClass}
+                  value={editingRecord.division}
+                  onChange={(e) =>
+                    setEditingRecord((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            division: e.target.value,
+                            category: CATEGORIES[e.target.value]?.[0] || "",
+                          }
+                        : null
+                    )
+                  }
+                >
+                  {DIVISIONS.map((d) => (
+                    <option key={d} value={d}>
+                      {stripTM(d)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className={labelClass}>Category Band</label>
+                <select
+                  className={fieldClass}
+                  value={editingRecord.category}
+                  onChange={(e) =>
+                    setEditingRecord((prev) =>
+                      prev ? { ...prev, category: e.target.value } : null
+                    )
+                  }
+                >
+                  {(CATEGORIES[editingRecord.division] || []).map((c) => (
+                    <option key={c} value={c}>
+                      {stripTM(c)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className={labelClass}>Location / City</label>
+                <input
+                  className={fieldClass}
+                  value={editingRecord.location || ""}
+                  onChange={(e) =>
+                    setEditingRecord((prev) =>
+                      prev ? { ...prev, location: e.target.value } : null
+                    )
+                  }
+                />
+              </div>
+
+              <div>
+                <label className={labelClass}>Jurisdiction</label>
+                <input
+                  className={fieldClass}
+                  value={editingRecord.jurisdiction || ""}
+                  onChange={(e) =>
+                    setEditingRecord((prev) =>
+                      prev ? { ...prev, jurisdiction: e.target.value } : null
+                    )
+                  }
+                />
+              </div>
+
+              <div>
+                <label className={labelClass}>Year</label>
+                <input
+                  className={fieldClass}
+                  value={editingRecord.year || ""}
+                  onChange={(e) =>
+                    setEditingRecord((prev) => (prev ? { ...prev, year: e.target.value } : null))
+                  }
+                />
+              </div>
+
+              <div>
+                <label className={labelClass}>Status</label>
+                <select
+                  className={fieldClass}
+                  value={editingRecord.status}
+                  onChange={(e) =>
+                    setEditingRecord((prev) => (prev ? { ...prev, status: e.target.value } : null))
+                  }
+                >
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                </select>
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className={labelClass}>Practice Areas (comma-separated)</label>
+                <input
+                  className={fieldClass}
+                  value={editPracticeStr}
+                  onChange={(e) => setEditPracticeStr(e.target.value)}
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className={labelClass}>Editorial Citation / Why Recognised</label>
+                <textarea
+                  rows={3}
+                  className={fieldClass}
+                  value={editingRecord.whyThisRecord || ""}
+                  onChange={(e) =>
+                    setEditingRecord((prev) =>
+                      prev ? { ...prev, whyThisRecord: e.target.value } : null
+                    )
+                  }
+                />
+              </div>
+            </div>
+
+            <div className="px-6 py-4 border-t border-white/10 flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setEditingRecord(null)}
+                className="px-4 py-2 border border-white/15 text-xs uppercase tracking-wider text-white/65 hover:text-white rounded-[2px] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveEdit}
+                disabled={saving}
+                className="jf-btn-primary inline-flex items-center gap-2 px-6 py-2 text-xs font-bold uppercase tracking-wider rounded-[2px]"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>{saving ? "Saving..." : "Save Changes"}</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -261,12 +781,21 @@ export default function AdminRecordsPage() {
   );
 }
 
-// ── Per-row component with inline position + visibility controls ──────────────
-function RecordRow({ r, onRefresh }: { r: JurisRecord; onRefresh: () => void }) {
-  const [pos, setPos] = useState(r.sort_order !== null ? String(r.sort_order) : "");
+function RecordRow({
+  r,
+  onRefresh,
+  onEdit,
+  onToast,
+}: {
+  r: JurisRecord;
+  onRefresh: () => void;
+  onEdit: () => void;
+  onToast: (msg: string) => void;
+}) {
+  const [pos, setPos] = useState(r.sort_order !== null && r.sort_order !== undefined ? String(r.sort_order) : "");
   const [saving, setSaving] = useState(false);
 
-  const patchRecord = async (payload: Record<string, unknown>) => {
+  const patchRecord = async (payload: Record<string, unknown>, msg?: string) => {
     setSaving(true);
     await fetch("/api/admin/records", {
       method: "PATCH",
@@ -274,6 +803,7 @@ function RecordRow({ r, onRefresh }: { r: JurisRecord; onRefresh: () => void }) 
       body: JSON.stringify({ id: r.id, ...payload }),
     });
     setSaving(false);
+    if (msg) onToast(msg);
     onRefresh();
   };
 
@@ -281,84 +811,149 @@ function RecordRow({ r, onRefresh }: { r: JurisRecord; onRefresh: () => void }) 
     const num = pos.trim();
     const parsed = num === "" ? null : parseInt(num, 10);
     if (isNaN(parsed as number) && num !== "") return;
-    patchRecord({ sort_order: num === "" ? "" : parsed });
+    if (parsed === r.sort_order) return;
+    patchRecord({ sort_order: num === "" ? "" : parsed }, "Display rank updated.");
   };
 
   const handleDelete = async () => {
-    if (!confirm(`Delete record "${r.name}"?`)) return;
+    if (!confirm(`Delete record "${r.name}" permanently?`)) return;
     await fetch(`/api/admin/records?id=${r.id}`, { method: "DELETE" });
+    onToast("Record deleted.");
     onRefresh();
   };
 
+  const divCategories = CATEGORIES[r.division] || [];
+
   return (
-    <div className="grid grid-cols-[1fr_180px_60px_80px_100px_90px] gap-4 items-center px-5 py-3.5 hover:bg-white/[0.05] transition-colors">
-      {/* Name + ID */}
-      <div>
-        <p className="text-[0.95rem] text-white/80 font-light">{r.name}</p>
-        <p className="text-[0.72rem] font-mono text-white/65 mt-0.5">{r.recognitionId}</p>
+    <div className="grid grid-cols-[1.4fr_220px_70px_90px_110px_115px] gap-4 items-center px-5 py-3.5 hover:bg-white/[0.02] transition-colors">
+      <div className="min-w-0">
+        <p className="text-sm text-white font-medium truncate">{r.name}</p>
+        <p className="text-[10.5px] font-mono text-white/40 mt-0.5 truncate">
+          {r.recognitionId} · {r.location}
+        </p>
       </div>
 
-      {/* Division · Category */}
-      <div>
-        <p className="text-[0.85rem] text-white/80 font-light truncate">{r.division}</p>
-        <p className="text-[0.72rem] text-white/65 truncate">{r.category}</p>
+      {/* Quick Inline Category Band Switcher */}
+      <div className="min-w-0">
+        <p className="text-[10px] uppercase tracking-wider text-[#C5A059] truncate mb-1">
+          {stripTM(r.division)}
+        </p>
+        {divCategories.length > 0 ? (
+          <select
+            value={r.category}
+            disabled={saving}
+            onChange={(e) =>
+              patchRecord(
+                { division: r.division, category: e.target.value },
+                `Moved ${r.name} to ${stripTM(e.target.value)}`
+              )
+            }
+            className="w-full bg-[#050505] border border-white/12 hover:border-[#C5A059]/45 text-[11px] text-white/85 px-2 py-1 rounded-[2px] focus:outline-none cursor-pointer"
+          >
+            {divCategories.map((c) => (
+              <option key={c} value={c}>
+                {stripTM(c)}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <p className="text-xs text-white/60 truncate">{r.category}</p>
+        )}
       </div>
 
-      {/* Year */}
-      <p className="text-[0.85rem] text-white/80">{r.year}</p>
+      <p className="text-xs text-white/75">{r.year}</p>
 
-      {/* Status */}
-      <span className={`px-2 py-0.5 rounded-[2px] text-[0.72rem] uppercase tracking-widest whitespace-nowrap ${
-        r.status === "active"
-          ? "bg-emerald-500/12 text-emerald-400 border border-emerald-500/25"
-          : "bg-white/[0.08] text-white/65 border border-white/15"
-      }`}>
+      <button
+        type="button"
+        onClick={() =>
+          patchRecord(
+            { status: r.status === "active" ? "inactive" : "active" },
+            `Status set to ${r.status === "active" ? "inactive" : "active"}.`
+          )
+        }
+        className={`px-2.5 py-1 rounded-[2px] text-[10px] uppercase tracking-widest w-fit cursor-pointer ${
+          r.status === "active"
+            ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+            : "bg-white/[0.06] text-white/50 border border-white/15"
+        }`}
+      >
         {r.status}
-      </span>
+      </button>
 
-      {/* Position input */}
+      {/* Order & Visibility */}
       <div className="flex items-center gap-1.5">
         <input
           type="number"
           min={1}
           value={pos}
-          onChange={e => setPos(e.target.value)}
+          onChange={(e) => setPos(e.target.value)}
           onBlur={handlePosBlur}
-          placeholder="—"
-          className="w-14 bg-[#15171c] border border-white/15 text-white text-[0.8rem] text-center px-2 py-1.5 focus:outline-none focus:border-[#CBAA69]/40 placeholder:text-white/30 rounded-[3px] transition-colors"
-          title="Display position (1 = first)"
+          placeholder="#"
+          className="w-12 bg-[#050505] border border-white/15 text-white text-xs text-center px-1.5 py-1 focus:outline-none focus:border-[#C5A059] rounded-[2px]"
+          title="Card position inside its category (1 = first)"
         />
-        {/* Visibility toggle */}
         <button
-          onClick={() => patchRecord({ is_visible: !r.is_visible })}
+          type="button"
+          onClick={() =>
+            patchRecord(
+              { is_visible: !r.is_visible },
+              r.is_visible ? "Hidden on website." : "Visible on website."
+            )
+          }
           disabled={saving}
           title={r.is_visible ? "Visible — click to hide" : "Hidden — click to show"}
-          className={`p-1.5 rounded transition-colors ${
+          className={`p-1.5 rounded-[2px] border transition-colors cursor-pointer ${
             r.is_visible
-              ? "text-emerald-400 hover:text-white/65"
-              : "text-white/25 hover:text-emerald-400"
+              ? "border-emerald-500/30 text-emerald-300 bg-emerald-500/10"
+              : "border-white/10 text-white/30 bg-white/[0.03]"
           }`}
         >
           {r.is_visible ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
         </button>
       </div>
 
-      {/* Actions */}
+      {/* Edit / View / Delete */}
       <div className="flex items-center gap-1 justify-end">
+        <button
+          type="button"
+          onClick={onEdit}
+          className="p-1.5 text-white/55 hover:text-[#E3CDA4] border border-transparent hover:border-white/15 rounded-[2px] transition-colors cursor-pointer"
+          title="Edit record"
+        >
+          <Edit3 className="w-3.5 h-3.5" />
+        </button>
         <a
-          href={`/juris-index/${r.type === "law_firm" || r.type === "Law Firm" ? "law-firms" : r.division?.toLowerCase().includes("legal innovation") ? "legal-innovation" : `professionals/${r.division?.toLowerCase().replace(/[™\s]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "")}`}/${r.id}`}
+          href={getPublicUrl(r)}
           target="_blank"
-          className="p-1.5 text-white/65 hover:text-[#CBAA69] transition-colors rounded"
+          rel="noreferrer"
+          className="p-1.5 text-white/55 hover:text-[#C5A059] border border-transparent hover:border-white/15 rounded-[2px] transition-colors"
+          title="Open live profile"
         >
           <ExternalLink className="w-3.5 h-3.5" />
         </a>
         <button
+          type="button"
           onClick={handleDelete}
-          className="p-1.5 text-white/65 hover:text-red-400 transition-colors rounded"
+          className="p-1.5 text-white/45 hover:text-red-400 border border-transparent hover:border-red-500/30 rounded-[2px] transition-colors cursor-pointer"
+          title="Delete record"
         >
           <Trash2 className="w-3.5 h-3.5" />
         </button>
       </div>
     </div>
+  );
+}
+
+export default function AdminRecordsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex items-center justify-center py-24">
+          <Loader2 className="w-6 h-6 text-[#C5A059] animate-spin" />
+        </div>
+      }
+    >
+      <AdminRecordsInner />
+    </Suspense>
   );
 }

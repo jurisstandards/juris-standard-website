@@ -96,7 +96,16 @@ export interface ProfileData {
   };
 }
 
+export interface UploadedFile {
+  path: string;
+  name: string;
+  size: number;
+  type: string;
+}
+
 interface SubmissionState {
+  uploadedFiles: Record<string, UploadedFile>;
+  setUploadedFile: (key: string, file: UploadedFile | null) => void;
   currentStage: Stage;
   isNavigatingBack: boolean;
   selectedTrack: Track;
@@ -151,6 +160,12 @@ const initialProfileData: ProfileData = {
 export const useSubmissionStore = create<SubmissionState>()(
   persist(
     (set) => ({
+      uploadedFiles: {},
+      setUploadedFile: (key, file) => set((state) => {
+        const next = { ...(state.uploadedFiles ?? {}) };
+        if (file) next[key] = file; else delete next[key];
+        return { uploadedFiles: next };
+      }),
       currentStage: 'welcome',
       isNavigatingBack: false,
       selectedTrack: null,
@@ -187,6 +202,7 @@ export const useSubmissionStore = create<SubmissionState>()(
             : [...state.completedSections, section]
         })),
       reset: () => set({
+        uploadedFiles: {},
         currentStage: 'welcome',
         isNavigatingBack: false,
         selectedTrack: null,

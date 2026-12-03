@@ -30,6 +30,7 @@ export function ReviewSubmission() {
     selectedPracticeAreas,
     primaryPracticeArea,
     otherPracticeArea,
+    uploadedFiles,
     setStage,
     isNavigatingBack,
   } = useSubmissionStore();
@@ -138,6 +139,19 @@ export function ReviewSubmission() {
         contact_designation:
           profileData.identity.designation ||
           (selectedTrack === "law_firm_excellence" ? "Managing Partner" : ""),
+        // Complete dossier + uploaded files, so the admin can verify everything
+        documents: uploadedFiles ?? {},
+        submission_details: {
+          track: selectedTrack,
+          programme: selectedProgramme,
+          selected_practice_areas: selectedPracticeAreas,
+          primary_practice_area: primaryPracticeArea,
+          other_practice_area: otherPracticeArea,
+          identity: profileData.identity,
+          practice: profileData.practice,
+          biography: profileData.biography,
+          presence: profileData.presence,
+        },
       };
 
       const res = await fetch("/api/admin/applications", {
@@ -367,44 +381,52 @@ export function ReviewSubmission() {
     ];
   };
 
+  const fileFor = (k: string) => (uploadedFiles ?? {})[k];
   const documentItems =
     selectedTrack === "law_firm_excellence"
       ? [
           {
             label: "Firm Logo / Photograph",
-            uploaded: profileData.documents.photoUploaded,
+            uploaded: !!fileFor("photo"),
+            name: fileFor("photo")?.name,
             required: true,
           },
           {
             label: "Representative Work",
-            uploaded: profileData.documents.workUploaded,
+            uploaded: !!fileFor("work"),
+            name: fileFor("work")?.name,
             required: false,
           },
           {
             label: "Supporting Documents",
-            uploaded: profileData.documents.suppUploaded,
+            uploaded: !!fileFor("supp"),
+            name: fileFor("supp")?.name,
             required: false,
           },
         ]
       : [
           {
             label: "Professional Photograph",
-            uploaded: profileData.documents.photoUploaded,
+            uploaded: !!fileFor("photo"),
+            name: fileFor("photo")?.name,
             required: true,
           },
           {
             label: "Curriculum Vitae",
-            uploaded: profileData.documents.cvUploaded,
+            uploaded: !!fileFor("cv"),
+            name: fileFor("cv")?.name,
             required: true,
           },
           {
             label: "Representative Work",
-            uploaded: profileData.documents.workUploaded,
+            uploaded: !!fileFor("work"),
+            name: fileFor("work")?.name,
             required: false,
           },
           {
             label: "Supporting Documents",
-            uploaded: profileData.documents.suppUploaded,
+            uploaded: !!fileFor("supp"),
+            name: fileFor("supp")?.name,
             required: false,
           },
         ];
@@ -738,7 +760,7 @@ export function ReviewSubmission() {
                       )}
                     >
                       {doc.uploaded
-                        ? "Verified & Attached"
+                        ? doc.name || "Verified & Attached"
                         : doc.required
                           ? "Required"
                           : "Optional · Not Attached"}
@@ -808,7 +830,7 @@ export function ReviewSubmission() {
                 },
                 {
                   label: "Primary Documentation Vault",
-                  done: profileData.documents.photoUploaded,
+                  done: !!fileFor("photo"),
                 },
               ].map((item, i) => (
                 <div

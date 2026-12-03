@@ -2,325 +2,965 @@
 
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
-import { 
-  Search, ArrowRight, 
-  MapPin, Award, Scale, Globe, Building2, CheckCircle2,
+import {
+  Search, ArrowRight, MapPin, Award, Globe, Scale,
   ShieldCheck, Share2, FileText, Code2, QrCode, Briefcase,
-  Users, Landmark, Star, User
+  Landmark, X, Check, LayoutGrid, Rows3, Sparkles
 } from "lucide-react";
 import Link from "next/link";
-import { IndexSearchBar } from "@/components/ui/IndexSearchBar";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useCountryStore } from "@/lib/countryStore";
 import { supabase } from "@/lib/supabase";
-
 import ScrollRow from "@/components/ui/ScrollRow";
+import { DEFAULT_SITE_CONFIG, fetchSiteConfigClient, DivisionLayoutConfig } from "@/lib/siteConfig";
+
+interface LitigatorRecord {
+  id?: string;
+  name: string;
+  type: string;
+  firmName: string;
+  loc: string;
+  jurisdiction: string;
+  badge: string;
+  category: string;
+  practiceAreas?: string[];
+  recognitionId?: string;
+  photoUrl?: string;
+}
+
+const BANDS_META = [
+  {
+    key: "principal",
+    shortLabel: "Litigation Masters",
+    tag: "TIER I · THE PRINCIPAL RECORD",
+    title: "Litigation Masters 2027",
+    desc: "Senior Advocates · Lead Trial Counsel · International Arbitration Chairs",
+  },
+  {
+    key: "distinguished",
+    shortLabel: "Distinguished",
+    tag: "TIER II · DISTINGUISHED RECORD",
+    title: "Distinguished Litigators",
+    desc: "Dispute Resolution Partners · Appellate Specialists · Regulatory Counsel",
+  },
+  {
+    key: "next-gen",
+    shortLabel: "Next Generation",
+    tag: "TIER III · NEXT GENERATION",
+    title: "Next Generation",
+    desc: "Emerging Trial Advocates · Arbitration Rising Counsel · Specialist Litigators",
+  },
+];
+
 export default function LitigationMastersTerminal() {
-  const containerClasses = "w-full max-w-[2000px] mx-auto px-6 md:px-12 lg:px-24 xl:px-32";
+  const containerClasses = "w-full max-w-[1680px] mx-auto px-6 md:px-12 lg:px-20 xl:px-24";
   const router = useRouter();
   const { selectedCountry } = useCountryStore();
+
   const [searchQuery, setSearchQuery] = useState("");
-  const lawyersRef = useRef<HTMLDivElement>(null);
-  
+  const [practiceArea, setPracticeArea] = useState("");
+  const [location, setLocation] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [expandedBands, setExpandedBands] = useState<Record<string, boolean>>({});
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  const directoryRef = useRef<HTMLDivElement>(null);
   const [dynamicLawyers, setDynamicLawyers] = useState<any[]>([]);
+  const [divConfig, setDivConfig] = useState<DivisionLayoutConfig>(
+    DEFAULT_SITE_CONFIG.divisions["litigation-masters"]
+  );
+  const [loading, setLoading] = useState(true);
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg((prev) => (prev === msg ? null : prev)), 3200);
+  };
+
+  const scrollToDirectory = () => {
+    directoryRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const handleReset = () => {
+    setSearchQuery("");
+    setPracticeArea("");
+    setLocation("");
+    setSelectedCategory("all");
+  };
+
   useEffect(() => {
-    const fetchLawyers = async () => {
-      const { data } = await supabase
-        .from('juris_records')
-        .select('*')
-        .eq('division', 'Litigation Masters™')
-        .eq('is_visible', true)
-        .order('sort_order', { ascending: true, nullsFirst: false });
-      if (data) {
-        setDynamicLawyers(data);
+    let active = true;
+
+    async function fetchLawyers() {
+      try {
+        const [cfg, supaRes] = await Promise.all([
+          fetchSiteConfigClient(),
+          supabase
+            .from("juris_records")
+            .select("*")
+            .ilike("division", "Litigation Masters%")
+            .order("sort_order", { ascending: true, nullsFirst: false }),
+        ]);
+
+        if (active && cfg?.divisions?.["litigation-masters"]) {
+          const dc = cfg.divisions["litigation-masters"];
+          setDivConfig(dc);
+          const initialExpanded: Record<string, boolean> = {};
+          dc.bands.forEach((b) => {
+            if (b.defaultView === "grid") initialExpanded[b.id] = true;
+          });
+          setExpandedBands((prev) => ({ ...initialExpanded, ...prev }));
+        }
+
+        const { data, error } = supaRes;
+
+        if (!error && Array.isArray(data) && active) {
+          setDynamicLawyers(
+            data.filter((d: any) => d.is_visible !== false && (!d.status || d.status === "active"))
+          );
+        }
+      } catch (e) {
+        console.error("Error loading Litigation Masters records:", e);
+      } finally {
+        if (active) setLoading(false);
       }
-    };
+    }
+
     fetchLawyers();
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const handleSearch = () => lawyersRef.current?.scrollIntoView({ behavior: "smooth" });
+  const bandsWithRecords = useMemo(() => {
+    const orderedCfgBands = [...divConfig.bands]
+      .filter((b) => b.visible !== false)
+      .sort((a, b) => a.order - b.order);
 
+    return orderedCfgBands.map((cfgBand) => {
+      const canonicalCat = cfgBand.matchCategory || cfgBand.title;
+      const isDefaultPrincipal = cfgBand.id === "principal";
+      const allInBand: LitigatorRecord[] = dynamicLawyers
+        .filter((l) => l.category === canonicalCat || (isDefaultPrincipal && !l.category))
+        .map((l) => ({
+          id: l.id,
+          name: l.name,
+          type: l.firmInfo?.designation || l.type || "Partner",
+          firmName: l.firmInfo?.firm_name || l.name,
+          loc: l.location || l.headquarters_city || "",
+          jurisdiction: l.jurisdiction || "India",
+          badge: l.badge || `RECOGNISED · ${l.year || "2027"}`,
+          category: cfgBand.title,
+          practiceAreas: Array.isArray(l.practiceAreas) ? l.practiceAreas : [],
+          recognitionId: l.recognitionId || "",
+          photoUrl: l.firmInfo?.photo_url || l.photo_url || "",
+        }));
+
+      const filtered = allInBand.filter((lawyer) => {
+        if (selectedCountry !== "Global" && (lawyer.jurisdiction || "India") !== selectedCountry) {
+          return false;
+        }
+        if (searchQuery.trim()) {
+          const q = searchQuery.toLowerCase().trim();
+          const hit =
+            lawyer.name.toLowerCase().includes(q) ||
+            lawyer.firmName.toLowerCase().includes(q) ||
+            lawyer.type.toLowerCase().includes(q) ||
+            lawyer.loc.toLowerCase().includes(q) ||
+            (lawyer.id && String(lawyer.id).toLowerCase().includes(q)) ||
+            (lawyer.recognitionId && lawyer.recognitionId.toLowerCase().includes(q)) ||
+            (lawyer.practiceAreas || []).some((p) => p.toLowerCase().includes(q));
+          if (!hit) return false;
+        }
+        if (location) {
+          if (!lawyer.loc.toLowerCase().includes(location.toLowerCase())) return false;
+        }
+        if (practiceArea) {
+          const pa = practiceArea.toLowerCase();
+          const hit =
+            (lawyer.practiceAreas || []).some((p) => p.toLowerCase().includes(pa)) ||
+            lawyer.type.toLowerCase().includes(pa) ||
+            cfgBand.subtitle.toLowerCase().includes(pa) ||
+            cfgBand.title.toLowerCase().includes(pa);
+          if (!hit) return false;
+        }
+        return true;
+      });
+
+      return {
+        key: cfgBand.id,
+        shortLabel: cfgBand.shortLabel || cfgBand.title,
+        tag: cfgBand.tag,
+        title: cfgBand.title,
+        desc: cfgBand.subtitle,
+        totalCount: allInBand.length,
+        lawyers: filtered,
+      };
+    });
+  }, [divConfig, dynamicLawyers, selectedCountry, searchQuery, location, practiceArea]);
+
+  const totalCounselCount = useMemo(
+    () => bandsWithRecords.reduce((acc, b) => acc + b.totalCount, 0),
+    [bandsWithRecords]
+  );
+
+  const visibleBands = useMemo(
+    () => bandsWithRecords.filter((b) => selectedCategory === "all" || selectedCategory === b.key),
+    [bandsWithRecords, selectedCategory]
+  );
+
+  const availableLocations = useMemo(() => {
+    const locs = new Set<string>();
+    bandsWithRecords.forEach((b) =>
+      b.lawyers.forEach((l) => {
+        if (l.loc) locs.add(l.loc);
+      })
+    );
+    return Array.from(locs).slice(0, 6);
+  }, [bandsWithRecords]);
+
+  const firstLiveRecord = useMemo(() => {
+    for (const b of bandsWithRecords) {
+      const dbMatch = b.lawyers.find((l) => Boolean(l.id));
+      if (dbMatch) return dbMatch;
+    }
+    return null;
+  }, [bandsWithRecords]);
+
+  const hasActiveFilters = Boolean(
+    searchQuery || practiceArea || location || selectedCategory !== "all"
+  );
+
+  const toggleBandExpanded = (key: string) => {
+    setExpandedBands((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#040404] text-[#FFFFF0] flex flex-col items-center justify-center font-sans">
+        <div className="w-9 h-9 border-2 border-[#C5A059] border-t-transparent rounded-full animate-spin" />
+        <p className="mt-4 text-[11px] uppercase tracking-[0.28em] text-[#C5A059]/80">
+          Loading Official Directory
+        </p>
+      </div>
+    );
+  }
 
   return (
-    <main className="min-h-screen bg-[#000000] selection:bg-[#CBAA69]/30 flex flex-col font-sans text-[#FFFFF0] overflow-x-hidden">
+    <main className="min-h-screen bg-[#040404] selection:bg-[#C5A059]/30 flex flex-col font-sans text-[#FFFFF0] overflow-x-hidden">
       <Navbar />
-      
-      {/* 1. HERO SECTION — FULL WIDTH */}
-      <section className="relative w-full min-h-[92vh] flex flex-col justify-end bg-[#050505] overflow-hidden pt-24 pb-0 border-b border-[#222222]">
-        
-        {/* Full-width cinematic background */}
+
+      {toastMsg && (
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 bg-[#0e0c08]/95 backdrop-blur-xl border border-[#C5A059]/50 text-[#E3CDA4] text-xs tracking-wide rounded-[2px] shadow-[0_12px_40px_rgba(0,0,0,0.8)]">
+          <Check className="w-4 h-4 text-[#C5A059] shrink-0" />
+          <span>{toastMsg}</span>
+        </div>
+      )}
+
+      {/* ════════════════════════════════════════════════════════════════
+          1. CINEMATIC HERO SECTION
+      ════════════════════════════════════════════════════════════════ */}
+      <section className="relative w-full min-h-[86vh] flex flex-col justify-end bg-[#040404] overflow-hidden pt-28 pb-12 border-b border-[#C5A059]/15">
         <div className="absolute inset-0 z-0 pointer-events-none">
-          <img 
-            src="/collections/corporate_elite_bg.png" 
-            alt="Background" 
-            className="w-full h-full object-contain object-center opacity-90"
-            style={{ 
-              maskImage: 'linear-gradient(to bottom, transparent 0%, black 25%, black 65%, transparent 100%)',
-              WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, black 25%, black 65%, transparent 100%)'
+          <img
+            src="/collections/corporate_elite_bg.png"
+            alt="Litigation Masters Monument"
+            className="w-full h-full object-cover object-[72%_center] lg:object-right opacity-85"
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                "linear-gradient(95deg, #040404 0%, rgba(4,4,4,0.94) 36%, rgba(4,4,4,0.58) 60%, rgba(4,4,4,0.22) 100%)",
             }}
           />
-          {/* Left dark overlay so text is readable */}
-          <div className="absolute inset-0" style={{ background: 'linear-gradient(90deg, #050505 0%, rgba(5,5,5,0.85) 30%, rgba(5,5,5,0.2) 60%, rgba(5,5,5,0.4) 100%)' }} />
-          {/* Bottom fade */}
-          <div className="absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-[#000000] to-transparent" />
-          {/* Top fade */}
-          <div className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-[#050505] to-transparent" />
+          <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-[#040404] via-[#040404]/70 to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-[#040404] via-[#040404]/80 to-transparent" />
+          <div className="absolute top-1/3 left-0 w-[560px] h-[560px] bg-[radial-gradient(ellipse_at_center,rgba(197,160,89,0.08)_0%,transparent_70%)] -translate-x-1/4 pointer-events-none" />
         </div>
 
-        {/* Hero Content — left-aligned, full width */}
-        <div className={`${containerClasses} relative z-10 flex flex-col pb-16`}>
-          
-          {/* Eyebrow */}
-          <div className="flex items-center space-x-4 mb-6">
-            <div className="w-8 h-[1px] bg-[#CBAA69]" />
-            <span className="text-[0.60rem] uppercase tracking-[0.2em] text-[#CBAA69] font-medium font-sans">
-              THE INSTITUTIONAL RECORD OF LITIGATION MASTERS EXCELLENCE
+        <div className={`${containerClasses} relative z-10 flex flex-col`}>
+          {/* Eyebrow + Live Count Pill */}
+          <div className="flex flex-wrap items-center gap-4 mb-6">
+            <div className="flex items-center gap-3">
+              <span className="w-8 h-[1px] bg-[#C5A059]" />
+              <span className="text-[11px] uppercase tracking-[0.26em] text-[#C5A059] font-semibold">
+                {divConfig.heroEyebrow}
+              </span>
+            </div>
+            <span className="hidden sm:inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#C5A059]/[0.08] border border-[#C5A059]/25 text-[10px] uppercase tracking-[0.2em] text-[#E3CDA4]">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#C5A059]" />
+              {totalCounselCount} Recognised Litigators
             </span>
           </div>
-          
-          {/* Main heading */}
-          <h1 className="font-serif text-5xl md:text-6xl lg:text-[5.5rem] font-light leading-[1.02] tracking-tight drop-shadow-2xl mb-6 uppercase max-w-3xl">
-            <span className="text-transparent bg-clip-text bg-gradient-to-br from-white via-neutral-100 to-neutral-400 drop-shadow-sm block mb-1">
+
+          {/* Main Display Heading */}
+          <h1 className="font-serif text-4xl sm:text-6xl lg:text-[4.75rem] xl:text-[5.25rem] font-normal leading-[1.03] tracking-[0.02em] mb-6 uppercase max-w-2xl">
+            <span className="text-white block mb-1.5 drop-shadow-[0_4px_24px_rgba(0,0,0,0.9)]">
               LITIGATION
             </span>
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#D4AF37] via-[#FFF3D3] to-[#CBAA69] drop-shadow-[0_10px_20px_rgba(0,0,0,0.8)] inline-block pb-2 pr-4 relative">
-              MASTERS<sup className="text-[0.35em] ml-1 absolute top-4 text-[#D4AF37]">™</sup>
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#C5A059] via-[#EBD6A7] to-[#B08A44] inline-block">
+              MASTERS
+              <sup className="text-[0.34em] align-super ml-1 text-[#C5A059] font-sans font-semibold">
+                ™
+              </sup>
             </span>
           </h1>
-          
-          {/* Desc */}
-          <p className="text-neutral-300 text-sm md:text-base max-w-lg mb-8 leading-[1.7] font-light tracking-wide">
-            Recognising litigators who set the benchmark in dispute resolution through exceptional expertise and strategic advocacy.
+
+          <p className="text-neutral-300/90 text-sm md:text-[15px] max-w-xl mb-9 leading-[1.75] font-light tracking-wide">
+            {divConfig.heroSubtitle}
           </p>
 
-          {/* CTA + trusted */}
-          <div className="flex flex-wrap items-center gap-6 mb-10">
-            <Link href="/juris-index/enter-index" className="px-8 py-3.5 bg-gradient-to-r from-[#CBAA69] to-[#B89552] text-[#050505] text-[0.7rem] font-bold uppercase tracking-[0.15em] hover:from-[#E8D099] hover:to-[#CBAA69] transition-all flex items-center gap-3 rounded-[2px] shadow-[0_0_20px_rgba(203,170,105,0.2)]">
-              ENTER THE INDEX <ArrowRight className="w-4 h-4" />
+          {/* Primary + Secondary CTAs & Trust Mark */}
+          <div className="flex flex-wrap items-center gap-4 sm:gap-5 mb-12">
+            <Link
+              href="/enter-the-index"
+              className="jf-btn-primary group inline-flex items-center justify-center gap-3 px-7 py-3.5 text-[11px] font-bold uppercase tracking-[0.22em] rounded-[2px]"
+            >
+              <span>Apply for Recognition</span>
+              <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
             </Link>
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-[#CBAA69]" strokeWidth={1.5} />
-              <span className="text-[0.55rem] uppercase tracking-[0.25em] text-[#FFFFF0]/50 font-medium">TRUSTED BY LEGAL LEADERS IN 150+ COUNTRIES</span>
+
+            <button
+              type="button"
+              onClick={scrollToDirectory}
+              className="jf-btn-outline inline-flex items-center justify-center gap-2.5 px-6 py-3.5 text-[11px] font-semibold uppercase tracking-[0.2em] rounded-[2px]"
+            >
+              <span>Browse Directory</span>
+            </button>
+
+            <div className="flex items-center gap-2.5 pl-1">
+              <ShieldCheck className="w-4 h-4 text-[#C5A059] shrink-0" strokeWidth={1.6} />
+              <span className="text-[10px] uppercase tracking-[0.22em] text-white/55 font-medium">
+                Trusted by Legal Leaders in 150+ Countries
+              </span>
             </div>
           </div>
-          
-          {/* Stats + Search strip — in one row */}
-          <div className="w-full max-w-4xl bg-[#0a0a0a]/90 backdrop-blur-2xl border border-white/5 border-t-white/10 rounded-[4px] flex flex-col md:flex-row items-stretch shadow-2xl relative overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-r from-[#CBAA69]/5 via-transparent to-[#CBAA69]/5 pointer-events-none opacity-50" />
-            
-            {/* Stats */}
-            {[
-              { icon: Users, value: "1K+", label: "COUNSEL RANKED" },
-              { icon: Globe, value: "150+", label: "JURISDICTIONS" },
-              { icon: Scale, value: "50+", label: "PRACTICE AREAS" },
-              { icon: Star, value: "10M+", label: "DATA POINTS" },
-            ].map((stat, i) => (
-              <div key={i} className="flex items-center space-x-4 py-3 px-5 flex-1 border-b md:border-b-0 md:border-r border-white/5 last:md:border-r relative z-10 hover:bg-white/[0.02] transition-colors">
-                <stat.icon className="w-4 h-4 text-[#CBAA69] flex-shrink-0 stroke-[1px]" />
-                <div className="flex flex-col">
-                  <span className="font-serif text-[1.15rem] text-white leading-none mb-1 tracking-tight">{stat.value}</span>
-                  <span className="text-[0.45rem] uppercase tracking-[0.2em] text-[#CBAA69]/70 font-semibold leading-none">{stat.label}</span>
-                </div>
+
+          {/* Architectural Integrated Search Bar */}
+          <div className="w-full relative z-10">
+            <div className="w-full bg-[#090909]/92 backdrop-blur-2xl border border-[#C5A059]/25 hover:border-[#C5A059]/45 transition-colors rounded-[2px] flex flex-col md:flex-row items-stretch shadow-[0_24px_60px_rgba(0,0,0,0.85)] overflow-hidden">
+              <div className="hidden md:block w-1 self-stretch bg-gradient-to-b from-[#E3CDA4] via-[#C5A059] to-[#7a6030]" />
+
+              <div className="flex-1 flex items-center gap-3.5 px-5 md:px-7 py-4 md:py-5">
+                <Search className="w-4 h-4 text-[#C5A059] shrink-0" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && scrollToDirectory()}
+                  placeholder="Search litigators by name, chambers, city, practice area or Record ID..."
+                  className="w-full bg-transparent border-none text-sm text-white placeholder:text-white/35 focus:outline-none tracking-wide font-light"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    aria-label="Clear search"
+                    className="p-1 text-white/40 hover:text-white transition-colors"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
               </div>
-            ))}
 
-          </div>
-
-          {/* Full-width horizontal search card */}
-          <div className="w-full mt-2 relative z-10 shadow-2xl">
-            <IndexSearchBar 
-              searchQuery={searchQuery} 
-              setSearchQuery={setSearchQuery} 
-              onSearch={handleSearch} 
-            />
+              <div className="border-t md:border-t-0 md:border-l border-white/[0.08] flex items-stretch">
+                <button
+                  type="button"
+                  onClick={scrollToDirectory}
+                  className="w-full md:w-auto px-8 py-4 md:py-0 bg-[#C5A059]/12 hover:bg-[#C5A059] text-[#E3CDA4] hover:text-[#050505] text-[11px] font-bold uppercase tracking-[0.22em] transition-all duration-300 whitespace-nowrap flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <span>Search Index</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* 2. RECOGNISED LAWYERS HORIZONTAL BANDS */}
-      <div ref={lawyersRef} className="flex flex-col w-full relative z-10 bg-[#000000]">
-        {[
-          { tag: "THE PRINCIPAL RECORD", title: "Litigation Masters 2027", desc: "", lawyers: [] as any[] },
-          { tag: "DISTINGUISHED RECORD", title: "Distinguished Litigators", desc: "", lawyers: [] as any[] },
-          { tag: "NEXT GENERATION", title: "Next Generation", desc: "", lawyers: [] as any[] }
-        ].map((band, idx) => {
-          let mergedLawyers = [...band.lawyers];
-          const dbLawyersForBand = dynamicLawyers
-            .filter(l => l.category === band.title || (idx === 0 && !l.category))
-            .map(l => ({
-               id: l.id,
-               name: l.name,
-               type: l.firmInfo?.designation || l.type || 'Partner',
-               firmName: l.firmInfo?.firm_name || l.name,
-               loc: l.location || l.headquarters_city || '',
-               jurisdiction: l.jurisdiction || 'India',
-               badge: `${l.year || '2027'} - RECOGNISED`
-            }));
-          mergedLawyers = [...dbLawyersForBand, ...mergedLawyers];
-          
-          if (selectedCountry !== 'Global') {
-            mergedLawyers = mergedLawyers.filter((l: any) => (l.jurisdiction || 'India') === selectedCountry);
-          }
-          
-          if (searchQuery) {
-            const q = searchQuery.toLowerCase();
-            mergedLawyers = mergedLawyers.filter(l => 
-              l.name.toLowerCase().includes(q) || 
-              (l.id && String(l.id).toLowerCase().includes(q)) || 
-              (l.firmName && l.firmName.toLowerCase().includes(q))
-            );
-          }
+      {/* ════════════════════════════════════════════════════════════════
+          2. INTERACTIVE DIRECTORY & TIER CONTROLS
+      ════════════════════════════════════════════════════════════════ */}
+      <section ref={directoryRef} id="directory" className="w-full bg-[#040404] relative z-10">
+        {/* Filter & Tier Navigation Strip */}
+        <div className="border-b border-white/[0.07] bg-[#070707]/90 backdrop-blur-md">
+          <div className={`${containerClasses} py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4`}>
+            <div className="flex flex-wrap items-center gap-2">
+              {[
+                { id: "all", label: "All Records", count: totalCounselCount },
+                ...bandsWithRecords.map((b) => ({
+                  id: b.key,
+                  label: b.shortLabel,
+                  count: b.lawyers.length,
+                })),
+              ].map((tab) => {
+                const active = selectedCategory === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setSelectedCategory(tab.id)}
+                    className={`inline-flex items-center gap-2 px-4 py-2 rounded-[2px] text-[11px] uppercase tracking-[0.16em] font-semibold transition-all cursor-pointer border ${
+                      active
+                        ? "bg-[#C5A059]/15 border-[#C5A059]/60 text-[#E3CDA4]"
+                        : "bg-white/[0.02] border-white/[0.07] text-white/55 hover:text-white hover:border-white/20"
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    <span
+                      className={`text-[10px] px-1.5 py-0.5 rounded-[2px] ${
+                        active ? "bg-[#C5A059]/25 text-[#F3EADA]" : "bg-white/[0.05] text-white/40"
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
 
-          return (
-          <div key={idx} className="w-full border-b border-white/[0.06] last:border-0 relative">
-            <div className={`${containerClasses} py-6 md:py-10 flex flex-col gap-6`}>
-              
-              {/* Band Header */}
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b border-white/[0.06] pb-5">
-                <div className="flex items-center gap-5">
-                  <div className="w-[3px] h-10 bg-gradient-to-b from-[#CBAA69] to-[#7a6030] rounded-full shrink-0" />
-                  <div className="flex flex-col gap-1.5">
-                    <span className="text-[0.5rem] font-medium uppercase tracking-[0.3em] text-[#CBAA69]/70">{band.tag}</span>
-                    <h2 className="font-serif text-2xl md:text-[1.75rem] text-white font-light tracking-wide leading-none">{band.title}</h2>
-                    {band.desc && (
-                      <p className="text-[0.55rem] uppercase tracking-[0.15em] text-white/40 mt-1">{band.desc}</p>
-                    )}
-                  </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {availableLocations.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-[#C5A059]/70 mr-1" />
+                  {availableLocations.map((city) => {
+                    const active = location.toLowerCase() === city.toLowerCase();
+                    return (
+                      <button
+                        key={city}
+                        type="button"
+                        onClick={() => setLocation(active ? "" : city)}
+                        className={`px-2.5 py-1 text-[10px] uppercase tracking-[0.14em] rounded-[2px] border transition-all cursor-pointer ${
+                          active
+                            ? "border-[#C5A059]/60 bg-[#C5A059]/15 text-[#E3CDA4]"
+                            : "border-white/[0.07] text-white/50 hover:text-white/85 hover:border-white/20"
+                        }`}
+                      >
+                        {city}
+                      </button>
+                    );
+                  })}
                 </div>
-                <div className="hidden lg:flex items-center gap-2 px-4 py-2 border border-[#CBAA69]/20 rounded-[2px] shrink-0 self-start md:self-center">
-                  <div className="w-1.5 h-1.5 rounded-full bg-[#CBAA69]" />
-                  <span className="text-[0.5rem] uppercase tracking-[0.2em] text-[#CBAA69]/70 font-medium">THE GLOBAL GOLD STANDARD</span>
-                </div>
-              </div>
+              )}
 
-              {/* Lawyer Cards row */}
-              <div className="relative">
-                <ScrollRow trackClassName="flex items-stretch gap-4 min-w-max pr-12">
-                    {mergedLawyers.length === 0 && (
-                      <div className="flex items-center justify-center text-white/20 text-xs py-8 px-6 italic w-full">
-                        No records match your search.
-                      </div>
-                    )}
-                    {mergedLawyers.map((lawyer, fIdx) => (
-                      <Link key={fIdx} href={`/juris-index/professionals/litigation-masters/${(lawyer as any).id || lawyer.name.toLowerCase().replaceAll(' ', '-')}`} className="w-[200px] sm:w-[220px] h-[300px] flex flex-col border border-[#1a1a1a] bg-[#080808] hover:border-[#CBAA69]/40 transition-colors duration-200 relative cursor-pointer group/card overflow-hidden">
-                        <div className="h-[2px] w-full bg-gradient-to-r from-[#CBAA69]/60 via-[#CBAA69]/30 to-transparent flex-shrink-0" />
-                        <div className="w-full h-[120px] bg-[#0c0c0c] border-b border-[#1a1a1a] relative overflow-hidden flex items-end justify-center">
-                           <div className="absolute inset-0 bg-gradient-to-t from-[#080808] via-transparent to-transparent z-10 opacity-80" />
-                           <User className="w-16 h-16 text-[#222] mb-[-12px] relative z-0" strokeWidth={1} />
-                        </div>
-                        <div className="p-4 flex flex-col flex-1 relative z-10 text-center items-center justify-center">
-                          <h3 className="font-serif text-lg leading-tight tracking-[0.05em] text-white/95 mb-2 group-hover/card:text-[#CBAA69] transition-colors">
-                            {lawyer.name}
-                          </h3>
-                          <span className="text-[0.55rem] uppercase tracking-[0.1em] text-white/60 leading-tight mb-1">{lawyer.type}</span>
-                          <span className="text-[0.55rem] uppercase tracking-[0.1em] text-[#CBAA69]/70 leading-tight mb-1">{lawyer.firmName}</span>
-                          <span className="text-[0.55rem] uppercase tracking-[0.1em] text-white/40 leading-tight">{lawyer.loc}</span>
-                        </div>
-                        <div className="border-t border-[#1a1a1a] px-4 py-3 flex items-center justify-center gap-1.5 relative z-10 bg-[#050505]">
-                          <div className="w-1 h-1 rounded-full bg-[#CBAA69]/60 flex-shrink-0" />
-                          <div className="text-[0.45rem] font-medium uppercase tracking-[0.2em] text-[#CBAA69]/70">{lawyer.badge}</div>
-                        </div>
-                      </Link>
-                    ))}
-                </ScrollRow>
-              </div>
-              
-              <div className="flex justify-end mt-2">
+              {hasActiveFilters && (
                 <button
-                  onClick={handleSearch}
-                  className="flex items-center gap-3 px-6 py-2.5 border border-[#CBAA69]/20 text-[#CBAA69] text-[0.55rem] font-medium uppercase tracking-[0.2em] hover:border-[#CBAA69]/60 hover:bg-[#CBAA69]/5 transition-all duration-200 rounded-[2px]"
+                  type="button"
+                  onClick={handleReset}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] uppercase tracking-[0.18em] text-[#C5A059] hover:text-[#F3EADA] border border-[#C5A059]/30 hover:border-[#C5A059]/60 rounded-[2px] transition-colors cursor-pointer ml-1"
                 >
-                  VIEW ALL IN THIS CATEGORY <ArrowRight className="w-3 h-3" />
+                  <X className="w-3 h-3" /> Clear Filters
                 </button>
-              </div>
-
+              )}
             </div>
           </div>
-          );
-        })}
-      </div>
 
-      {/* 3. FOOTER PANEL */}
-      <section className={`${containerClasses} py-20`}>
-        <div className="w-full border border-[#CBAA69]/30 rounded-[2px] relative bg-[#050505] flex flex-col shadow-2xl">
-          
-          <div className="relative pt-14 pb-12 border-b border-[#CBAA69]/20">
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-[#050505] px-6">
-              <h2 className="text-[0.85rem] font-bold tracking-[0.2em] text-[#CBAA69] uppercase whitespace-nowrap">EXPLORE THE COMPLETE LITIGATION MASTERS INDEX</h2>
-            </div>
-            
-            <div className="flex flex-col lg:flex-row items-center w-full px-4 lg:px-6">
-              <div className="grid grid-cols-2 lg:grid-cols-4 flex-1 border-r border-[#CBAA69]/20 gap-y-6">
-                <div className="flex flex-col px-6 lg:px-8">
-                  <div className="flex flex-col gap-6 text-[0.65rem] text-white/60 cursor-pointer tracking-wide">
-                    <span className="flex items-center gap-4 hover:text-[#CBAA69] transition-colors"><Briefcase className="w-4 h-4 text-[#CBAA69]" strokeWidth={1.5} /> Projects &amp; Energy</span>
-                    <span className="flex items-center gap-4 hover:text-[#CBAA69] transition-colors"><Briefcase className="w-4 h-4 text-[#CBAA69]" strokeWidth={1.5} /> Data Protection &amp; Privacy</span>
-                  </div>
-                </div>
-                <div className="flex flex-col px-6 lg:px-8">
-                  <div className="flex flex-col gap-6 text-[0.65rem] text-white/60 cursor-pointer tracking-wide">
-                    <span className="flex items-center gap-4 hover:text-[#CBAA69] transition-colors"><Building2 className="w-4 h-4 text-[#CBAA69]" strokeWidth={1.5} /> Competition &amp; Antitrust</span>
-                    <span className="flex items-center gap-4 hover:text-[#CBAA69] transition-colors"><Building2 className="w-4 h-4 text-[#CBAA69]" strokeWidth={1.5} /> Employment</span>
-                  </div>
-                </div>
-                <div className="flex flex-col px-6 lg:px-8">
-                  <div className="flex flex-col gap-6 text-[0.65rem] text-white/60 cursor-pointer tracking-wide">
-                    <span className="flex items-center gap-4 hover:text-[#CBAA69] transition-colors"><Award className="w-4 h-4 text-[#CBAA69]" strokeWidth={1.5} /> Regulatory &amp; Governance</span>
-                    <span className="flex items-center gap-4 hover:text-[#CBAA69] transition-colors"><Award className="w-4 h-4 text-[#CBAA69]" strokeWidth={1.5} /> Insurance</span>
-                  </div>
-                </div>
-                <div className="flex flex-col px-6 lg:px-8">
-                  <div className="flex flex-col gap-6 text-[0.65rem] text-white/60 cursor-pointer tracking-wide">
-                    <span className="flex items-center gap-4 hover:text-[#CBAA69] transition-colors"><Landmark className="w-4 h-4 text-[#CBAA69]" strokeWidth={1.5} /> Restructuring &amp; Insolvency</span>
-                    <span className="flex items-center gap-4 hover:text-[#CBAA69] transition-colors"><Landmark className="w-4 h-4 text-[#CBAA69]" strokeWidth={1.5} /> Life Sciences &amp; Healthcare</span>
-                  </div>
-                </div>
-              </div>
-              <div className="flex flex-col justify-center px-10 shrink-0 mt-8 lg:mt-0">
-                <Link href="/juris-index" className="w-[240px] py-4 border border-[#CBAA69]/30 hover:border-[#CBAA69] bg-transparent text-[#CBAA69] text-[0.65rem] font-bold uppercase tracking-[0.15em] transition-colors flex items-center justify-center gap-4 rounded-[2px] leading-tight mb-4">
-                  <Briefcase className="w-4 h-4" strokeWidth={1.5} /> 
-                  <span className="text-left">EXPLORE<br/>COMPLETE INDEX</span> 
-                  <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
-                </Link>
-                <span className="text-[0.55rem] text-white/40 leading-relaxed text-center mx-auto w-[200px]">
-                  Access the full record across all legal practices.
+          {(practiceArea || selectedCountry !== "Global") && (
+            <div className={`${containerClasses} pb-3 flex flex-wrap items-center gap-2 text-[10px] uppercase tracking-[0.16em] text-white/60`}>
+              <span className="text-white/35 mr-1">Active:</span>
+              {selectedCountry !== "Global" && (
+                <span className="px-2.5 py-1 bg-white/[0.04] border border-white/10 rounded-[2px] text-[#E3CDA4]">
+                  Jurisdiction: {selectedCountry}
                 </span>
+              )}
+              {practiceArea && (
+                <button
+                  type="button"
+                  onClick={() => setPracticeArea("")}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#C5A059]/10 border border-[#C5A059]/30 rounded-[2px] text-[#E3CDA4] hover:bg-[#C5A059]/20 cursor-pointer"
+                >
+                  Specialty: {practiceArea} <X className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Recognised Litigators Bands */}
+        <div className="flex flex-col w-full">
+          {visibleBands.map((band) => {
+            const isExpanded = !!expandedBands[band.key];
+            return (
+              <div
+                key={band.key}
+                className="w-full border-b border-white/[0.06] last:border-b-0 relative"
+              >
+                <div className={`${containerClasses} py-10 md:py-12 flex flex-col gap-6`}>
+                  {/* Band Header */}
+                  <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-white/[0.07] pb-5">
+                    <div className="flex items-start gap-4">
+                      <div className="w-[3px] h-11 bg-gradient-to-b from-[#E3CDA4] via-[#C5A059] to-[#6E5528] rounded-full shrink-0 mt-0.5" />
+                      <div className="flex flex-col gap-1">
+                        <span className="text-[10px] font-semibold uppercase tracking-[0.28em] text-[#C5A059]/85">
+                          {band.tag}
+                        </span>
+                        <div className="flex items-baseline gap-3">
+                          <h2 className="font-serif text-2xl md:text-[1.85rem] text-white font-normal tracking-wide leading-tight">
+                            {band.title}
+                          </h2>
+                          <span className="text-xs text-white/35 font-light">
+                            ({band.lawyers.length})
+                          </span>
+                        </div>
+                        <p className="text-xs text-white/45 font-light max-w-xl">
+                          {band.desc}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3 self-start sm:self-end shrink-0">
+                      <div className="hidden xl:flex items-center gap-2 px-3.5 py-2 border border-[#C5A059]/20 bg-[#C5A059]/[0.03] rounded-[2px]">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#C5A059]" />
+                        <span className="text-[10px] uppercase tracking-[0.2em] text-[#C5A059]/80 font-medium">
+                          The Global Gold Standard
+                        </span>
+                      </div>
+                      {band.lawyers.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => toggleBandExpanded(band.key)}
+                          className="inline-flex items-center gap-2 px-4 py-2 border border-[#C5A059]/30 hover:border-[#C5A059] bg-transparent hover:bg-[#C5A059]/10 text-[#E3CDA4] text-[10px] font-semibold uppercase tracking-[0.18em] rounded-[2px] transition-all cursor-pointer"
+                        >
+                          {isExpanded ? (
+                            <>
+                              <Rows3 className="w-3.5 h-3.5" />
+                              <span>Carousel View</span>
+                            </>
+                          ) : (
+                            <>
+                              <LayoutGrid className="w-3.5 h-3.5" />
+                              <span>View All ({band.lawyers.length})</span>
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Cards */}
+                  {band.lawyers.length === 0 ? (
+                    <div className="flex flex-col sm:flex-row items-center justify-between gap-4 py-10 px-6 bg-[#080808] border border-white/[0.06] rounded-[3px]">
+                      <p className="text-sm text-white/45 font-light">
+                        {allEmptyText(band.title, hasActiveFilters)}
+                      </p>
+                      {hasActiveFilters && (
+                        <button
+                          type="button"
+                          onClick={handleReset}
+                          className="px-4 py-2 border border-[#C5A059]/40 text-[#C5A059] text-[10px] uppercase tracking-[0.2em] font-semibold hover:bg-[#C5A059]/10 rounded-[2px] transition-colors cursor-pointer"
+                        >
+                          Reset All Filters
+                        </button>
+                      )}
+                    </div>
+                  ) : isExpanded ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+                      {band.lawyers.map((lawyer, idx) => (
+                        <LitigatorDirectoryCard
+                          key={`${band.key}-${lawyer.id || lawyer.name}-${idx}`}
+                          lawyer={lawyer}
+                          shortCategory={band.shortLabel}
+                          fullWidth
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="relative">
+                      <ScrollRow trackClassName="flex items-stretch gap-4 min-w-max pr-10">
+                        {band.lawyers.map((lawyer, idx) => (
+                          <LitigatorDirectoryCard
+                            key={`${band.key}-${lawyer.id || lawyer.name}-${idx}`}
+                            lawyer={lawyer}
+                            shortCategory={band.shortLabel}
+                          />
+                        ))}
+                      </ScrollRow>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* ════════════════════════════════════════════════════════════════
+          3. INSTITUTIONAL INDEX EXPLORATION & CREDENTIALS PANEL
+      ════════════════════════════════════════════════════════════════ */}
+      <section className={`${containerClasses} py-16 md:py-20`}>
+        <div className="w-full border border-[#C5A059]/25 rounded-[3px] relative bg-gradient-to-b from-[#0a0a0a] to-[#050505] flex flex-col shadow-[0_30px_90px_rgba(0,0,0,0.85)] overflow-hidden">
+          <div className="h-[1px] w-full bg-gradient-to-r from-transparent via-[#C5A059]/60 to-transparent" />
+
+          {/* ROW 1: EXPLORE THE COMPLETE LITIGATION MASTERS INDEX */}
+          <div className="p-8 md:p-10 lg:p-12 border-b border-white/[0.08]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 pb-5 border-b border-white/[0.06]">
+              <div>
+                <span className="text-[10px] uppercase tracking-[0.28em] text-[#C5A059] font-semibold block mb-1">
+                  Disputes &amp; Advocacy Taxonomy
+                </span>
+                <h2 className="font-serif text-xl md:text-2xl tracking-wide text-white font-normal">
+                  Explore the Complete Litigation Masters Index
+                </h2>
+              </div>
+
+              <Link
+                href="/juris-index"
+                className="jf-btn-outline inline-flex items-center gap-3 px-6 py-3 text-[11px] font-semibold uppercase tracking-[0.2em] rounded-[2px] self-start sm:self-auto"
+              >
+                <span>All Divisions</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-0">
+              {/* Col 1 */}
+              <div className="flex flex-col lg:pr-8 lg:border-r border-white/[0.07]">
+                <div className="flex items-center gap-2.5 text-[#C5A059] text-[11px] font-bold uppercase tracking-[0.2em] mb-5">
+                  <Scale className="w-4 h-4 shrink-0" strokeWidth={1.6} />
+                  <span>Commercial &amp; Trial</span>
+                </div>
+                <div className="flex flex-col gap-3">
+                  {["Commercial Litigation", "International Arbitration"].map((item) => {
+                    const active = practiceArea === item;
+                    return (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => {
+                          setPracticeArea(active ? "" : item);
+                          scrollToDirectory();
+                        }}
+                        className={`text-left text-xs transition-colors cursor-pointer ${
+                          active ? "text-[#E3CDA4] font-medium underline underline-offset-4 decoration-[#C5A059]" : "text-white/55 hover:text-[#C5A059]"
+                        }`}
+                      >
+                        {item}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Col 2 */}
+              <div className="flex flex-col lg:px-8 lg:border-r border-white/[0.07]">
+                <div className="flex items-center gap-2.5 text-[#C5A059] text-[11px] font-bold uppercase tracking-[0.2em] mb-5">
+                  <Landmark className="w-4 h-4 shrink-0" strokeWidth={1.6} />
+                  <span>Appellate &amp; Public Law</span>
+                </div>
+                <div className="flex flex-col gap-3">
+                  {["Supreme Court & Appellate", "Constitutional & Administrative"].map((item) => {
+                    const active = practiceArea === item;
+                    return (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => {
+                          setPracticeArea(active ? "" : item);
+                          scrollToDirectory();
+                        }}
+                        className={`text-left text-xs transition-colors cursor-pointer ${
+                          active ? "text-[#E3CDA4] font-medium underline underline-offset-4 decoration-[#C5A059]" : "text-white/55 hover:text-[#C5A059]"
+                        }`}
+                      >
+                        {item}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Col 3 */}
+              <div className="flex flex-col lg:px-8 lg:border-r border-white/[0.07]">
+                <div className="flex items-center gap-2.5 text-[#C5A059] text-[11px] font-bold uppercase tracking-[0.2em] mb-5">
+                  <ShieldCheck className="w-4 h-4 shrink-0" strokeWidth={1.6} />
+                  <span>Enforcement &amp; Defense</span>
+                </div>
+                <div className="flex flex-col gap-3">
+                  {["White Collar & Investigations", "Competition & Antitrust"].map((item) => {
+                    const active = practiceArea === item;
+                    return (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => {
+                          setPracticeArea(active ? "" : item);
+                          scrollToDirectory();
+                        }}
+                        className={`text-left text-xs transition-colors cursor-pointer ${
+                          active ? "text-[#E3CDA4] font-medium underline underline-offset-4 decoration-[#C5A059]" : "text-white/55 hover:text-[#C5A059]"
+                        }`}
+                      >
+                        {item}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Col 4 */}
+              <div className="flex flex-col lg:pl-8">
+                <div className="flex items-center gap-2.5 text-[#C5A059] text-[11px] font-bold uppercase tracking-[0.2em] mb-5">
+                  <Briefcase className="w-4 h-4 shrink-0" strokeWidth={1.6} />
+                  <span>Specialist Disputes</span>
+                </div>
+                <div className="flex flex-col gap-3">
+                  {["Insolvency & Restructuring Disputes", "IP & Technology Litigation"].map((item) => {
+                    const active = practiceArea === item;
+                    return (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => {
+                          setPracticeArea(active ? "" : item);
+                          scrollToDirectory();
+                        }}
+                        className={`text-left text-xs transition-colors cursor-pointer ${
+                          active ? "text-[#E3CDA4] font-medium underline underline-offset-4 decoration-[#C5A059]" : "text-white/55 hover:text-[#C5A059]"
+                        }`}
+                      >
+                        {item}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="relative pt-12 pb-12">
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-[#050505] px-6">
-              <h2 className="text-[0.65rem] font-bold tracking-[0.2em] text-[#CBAA69] uppercase whitespace-nowrap">OFFICIAL DIGITAL RECOGNITION</h2>
+          {/* ROW 2: WHY RECOGNISED BY THE JURIS STANDARD */}
+          <div className="p-8 md:p-10 lg:p-12 border-b border-white/[0.08] bg-[#060606]">
+            <div className="flex items-center gap-3 mb-8">
+              <Sparkles className="w-4 h-4 text-[#C5A059]" strokeWidth={1.6} />
+              <h2 className="text-[11px] font-bold tracking-[0.25em] text-[#C5A059] uppercase">
+                Why Recognised by The Juris Standard
+              </h2>
             </div>
-            <div className="flex flex-col lg:flex-row items-center justify-between w-full px-4 lg:px-6 gap-10 lg:gap-0">
-              <div className="flex flex-col flex-1 px-6 lg:px-8">
-                <h2 className="text-[1.15rem] font-serif tracking-wide text-white/95 uppercase mb-2">THE JURIS STANDARD INDEX™</h2>
-                <p className="text-[0.65rem] text-white/50 tracking-wide mb-6">A mark of trust. A standard of distinction.</p>
-                <div className="w-10 h-[1px] bg-[#CBAA69]" />
-              </div>
-              <div className="flex items-center justify-center shrink-0">
-                {[
-                  { icon: ShieldCheck, label: "VERIFY" },
-                  { icon: Share2, label: "SHARE" },
-                  { icon: FileText, label: "CERTIFICATE" },
-                  { icon: Code2, label: "EMBED" },
-                  { icon: QrCode, label: "QR CODE" }
-                ].map((item, idx) => (
-                  <div key={idx} className={`flex flex-col items-center gap-4 px-8 lg:px-12 cursor-pointer group ${idx < 4 ? 'border-r border-[#CBAA69]/20' : ''}`}>
-                    <item.icon className="w-5 h-5 text-[#CBAA69] group-hover:text-[#E8D099] transition-colors" strokeWidth={1.5} />
-                    <span className="text-[0.55rem] text-white/50 tracking-[0.2em] uppercase group-hover:text-white transition-colors">{item.label}</span>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
+              {[
+                {
+                  num: "01",
+                  icon: Award,
+                  title: "Merit Assessment",
+                  text: "Rigorous evaluation of courtroom advocacy, precedent-setting mandates and case outcomes.",
+                },
+                {
+                  num: "02",
+                  icon: Landmark,
+                  title: "Council Review",
+                  text: "Research-driven assessment overseen by our independent institutional council.",
+                },
+                {
+                  num: "03",
+                  icon: ShieldCheck,
+                  title: "Editorial Independence",
+                  text: "Objective, transparent and non-commercial recognition founded solely on merit.",
+                },
+                {
+                  num: "04",
+                  icon: Scale,
+                  title: "Strategic Authority",
+                  text: "Honouring counsel entrusted with landmark disputes and cross-border arbitrations.",
+                },
+                {
+                  num: "05",
+                  icon: Globe,
+                  title: "Permanent Record",
+                  text: "Preserving a trusted global institutional benchmark for clients and peers.",
+                },
+              ].map((item) => (
+                <div
+                  key={item.num}
+                  className="flex flex-col gap-3 p-5 rounded-[2px] bg-white/[0.02] border border-white/[0.06] hover:border-[#C5A059]/30 transition-colors"
+                >
+                  <div className="flex items-center justify-between">
+                    <item.icon className="w-5 h-5 text-[#C5A059]" strokeWidth={1.4} />
+                    <span className="text-[10px] font-mono text-[#C5A059]/50">{item.num}</span>
                   </div>
+                  <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-white/90">
+                    {item.title}
+                  </h3>
+                  <p className="text-xs text-white/50 leading-relaxed font-light">{item.text}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* ROW 3: OFFICIAL DIGITAL RECOGNITION */}
+          <div className="p-8 md:p-10 lg:px-12 lg:py-9 bg-[#040404]">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+              <div className="flex flex-col gap-2">
+                <span className="text-[10px] font-bold tracking-[0.26em] text-[#C5A059] uppercase">
+                  Official Digital Recognition
+                </span>
+                <h2 className="text-lg md:text-xl font-serif tracking-wide text-white uppercase">
+                  The Juris Standard Index™
+                </h2>
+                <p className="text-xs text-white/50 tracking-wide">
+                  A mark of institutional trust. Select any counsel above to access their certificate, verification QR and share card.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 shrink-0">
+                {[
+                  {
+                    icon: ShieldCheck,
+                    label: "Verify",
+                    action: () => {
+                      if (firstLiveRecord?.id) {
+                        router.push(`/juris-index/professionals/litigation-masters/${firstLiveRecord.id}`);
+                      } else {
+                        showToast("Select any litigator profile above to verify their official record.");
+                      }
+                    },
+                  },
+                  {
+                    icon: Share2,
+                    label: "Share Card",
+                    action: () => {
+                      if (firstLiveRecord?.id) {
+                        router.push(`/juris-index/professionals/litigation-masters/${firstLiveRecord.id}/share`);
+                      } else {
+                        navigator.clipboard?.writeText(window.location.href);
+                        showToast("Directory link copied to clipboard.");
+                      }
+                    },
+                  },
+                  {
+                    icon: FileText,
+                    label: "Certificate",
+                    action: () => {
+                      if (firstLiveRecord?.id) {
+                        router.push(`/juris-index/professionals/litigation-masters/${firstLiveRecord.id}/certificate`);
+                      } else {
+                        showToast("Open a counsel profile to download their official certificate.");
+                      }
+                    },
+                  },
+                  {
+                    icon: Code2,
+                    label: "Copy Link",
+                    action: () => {
+                      navigator.clipboard?.writeText(window.location.href);
+                      showToast("Index URL copied to clipboard.");
+                    },
+                  },
+                  {
+                    icon: QrCode,
+                    label: "Apply Now",
+                    action: () => router.push("/enter-the-index"),
+                  },
+                ].map((item) => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    onClick={item.action}
+                    className="flex flex-col items-center justify-center gap-2.5 px-5 py-4 rounded-[2px] bg-white/[0.02] border border-white/[0.07] hover:border-[#C5A059]/45 hover:bg-[#C5A059]/[0.06] cursor-pointer group transition-all"
+                  >
+                    <item.icon
+                      className="w-5 h-5 text-[#C5A059]/80 group-hover:text-[#E3CDA4] transition-colors"
+                      strokeWidth={1.4}
+                    />
+                    <span className="text-[10px] text-white/60 tracking-[0.16em] uppercase group-hover:text-white transition-colors whitespace-nowrap">
+                      {item.label}
+                    </span>
+                  </button>
                 ))}
               </div>
             </div>
           </div>
-
         </div>
       </section>
 
       <Footer />
     </main>
+  );
+}
+
+function allEmptyText(title: string, hasFilters: boolean) {
+  if (hasFilters) {
+    return `No recognised counsel in ${title} match your current filters.`;
+  }
+  return `Editorial evaluations for ${title} are currently open for the 2027 Index.`;
+}
+
+/* ── Dedicated Luxury Litigator Card Component ── */
+function LitigatorDirectoryCard({
+  lawyer,
+  shortCategory,
+  fullWidth = false,
+}: {
+  lawyer: LitigatorRecord;
+  shortCategory: string;
+  fullWidth?: boolean;
+}) {
+  const href = `/juris-index/professionals/litigation-masters/${
+    lawyer.id || lawyer.name.toLowerCase().replaceAll(" ", "-")
+  }`;
+
+  const initials = lawyer.name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || "")
+    .join("");
+
+  return (
+    <Link
+      href={href}
+      className={`${
+        fullWidth ? "w-full" : "w-[250px] sm:w-[270px]"
+      } h-[310px] flex flex-col cursor-pointer group/card border border-white/[0.08] hover:border-[#C5A059]/55 transition-all duration-300 bg-gradient-to-b from-[#0d0d0d] to-[#060606] hover:-translate-y-1 hover:shadow-[0_18px_45px_rgba(0,0,0,0.9),0_0_24px_rgba(197,160,89,0.12)] relative overflow-hidden rounded-[2px]`}
+    >
+      <div className="h-[2px] w-full bg-gradient-to-r from-[#C5A059]/75 via-[#E3CDA4]/50 to-transparent group-hover/card:via-[#E3CDA4] transition-all shrink-0" />
+      <div className="absolute -top-16 -right-16 w-40 h-40 rounded-full bg-[radial-gradient(circle,rgba(197,160,89,0.14)_0%,transparent_70%)] opacity-0 group-hover/card:opacity-100 transition-opacity duration-500 pointer-events-none" />
+
+      <div className="flex items-center justify-between px-5 pt-4 text-[10px] tracking-[0.18em] uppercase text-white/35">
+        <span className="font-mono text-[#C5A059]/75 truncate max-w-[130px]">{shortCategory}</span>
+        {lawyer.loc && (
+          <span className="truncate max-w-[100px] text-white/45 group-hover/card:text-white/70 transition-colors">
+            {lawyer.loc}
+          </span>
+        )}
+      </div>
+
+      <div className="flex-1 flex flex-col justify-center items-center text-center px-5 py-3 relative z-10">
+        <div className="w-16 h-16 rounded-full border border-[#C5A059]/30 group-hover/card:border-[#C5A059]/75 bg-gradient-to-b from-[#15120c] to-[#080808] flex items-center justify-center mb-4 overflow-hidden shadow-[0_6px_20px_rgba(0,0,0,0.6)] transition-colors">
+          {lawyer.photoUrl ? (
+            <img
+              src={lawyer.photoUrl}
+              alt={lawyer.name}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <span className="font-serif text-base tracking-[0.12em] text-[#E3CDA4]/85 group-hover/card:text-[#F3EADA] transition-colors">
+              {initials}
+            </span>
+          )}
+        </div>
+
+        <h3 className="font-serif text-[1.12rem] leading-snug tracking-[0.04em] text-white/95 group-hover/card:text-white transition-colors mb-1.5">
+          {lawyer.name}
+        </h3>
+
+        <span className="text-[11px] uppercase tracking-[0.12em] text-[#E3CDA4]/85 font-medium truncate max-w-full mb-0.5">
+          {lawyer.firmName}
+        </span>
+        <span className="text-[10px] uppercase tracking-[0.12em] text-white/45 truncate max-w-full">
+          {lawyer.type}
+        </span>
+      </div>
+
+      <div className="border-t border-white/[0.06] bg-[#050505]/70 px-5 py-3.5 flex items-center justify-between gap-2 relative z-10">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#C5A059] shrink-0" />
+          <span className="text-[10px] font-semibold tracking-[0.14em] text-[#C5A059] uppercase truncate">
+            {lawyer.badge}
+          </span>
+        </div>
+        <ArrowRight className="w-3.5 h-3.5 text-[#C5A059]/50 group-hover/card:text-[#E3CDA4] group-hover/card:translate-x-0.5 transition-all shrink-0" />
+      </div>
+    </Link>
   );
 }

@@ -14,13 +14,25 @@ import { SidebarStepper } from "./SidebarStepper";
 import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 import { Lock, ArrowRight, ShieldCheck } from "lucide-react";
+import { DEFAULT_SITE_CONFIG, fetchSiteConfigClient } from "@/lib/siteConfig";
 
 export function EditorialJourney() {
   const { currentStage, reset } = useSubmissionStore();
   const [authChecked, setAuthChecked] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [submissionsOpen, setSubmissionsOpen] = useState(true);
+  const [closedMessage, setClosedMessage] = useState(
+    DEFAULT_SITE_CONFIG.general.submissionsClosedMessage
+  );
 
   useEffect(() => {
+    fetchSiteConfigClient().then((cfg) => {
+      setSubmissionsOpen(cfg.general.submissionsOpen !== false);
+      if (cfg.general.submissionsClosedMessage) {
+        setClosedMessage(cfg.general.submissionsClosedMessage);
+      }
+    });
+
     // Check auth status on mount
     supabase.auth.getSession().then(({ data: { session } }) => {
       setIsLoggedIn(!!session?.user);
@@ -52,6 +64,32 @@ export function EditorialJourney() {
     return (
       <div className="juris-form min-h-screen flex items-center justify-center">
         <div className="w-8 h-8 border border-gold-500 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  // Submissions paused by Admin
+  if (!submissionsOpen) {
+    return (
+      <div className="juris-form min-h-screen flex items-center justify-center px-6 relative z-10">
+        <div className="w-full max-w-md bg-gradient-to-b from-[#141414] to-[#0a0a0a] border border-white/10 rounded-sm p-10 shadow-[0_30px_80px_rgba(0,0,0,0.8)] text-center relative overflow-hidden">
+          <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-gold-500/40 to-transparent" />
+          <div className="w-14 h-14 rounded-full bg-gold-500/10 border border-gold-500/25 flex items-center justify-center mx-auto mb-6">
+            <ShieldCheck className="w-6 h-6 text-gold-400" strokeWidth={1.5} />
+          </div>
+          <h2 className="font-serif text-2xl text-white mb-3 tracking-wide">
+            Editorial Cycle Paused
+          </h2>
+          <p className="text-white/55 text-sm font-light leading-relaxed mb-8">
+            {closedMessage}
+          </p>
+          <Link
+            href="/juris-index"
+            className="jf-btn-primary inline-flex items-center justify-center gap-3 w-full py-3.5 text-[0.65rem] font-bold uppercase tracking-[0.22em] rounded-[2px]"
+          >
+            Explore The Index <ArrowRight className="w-4 h-4" />
+          </Link>
+        </div>
       </div>
     );
   }

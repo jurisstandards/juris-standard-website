@@ -32,7 +32,26 @@ export async function GET(req: NextRequest) {
       .order("submitted_at", { ascending: false });
 
     if (error) throw error;
-    return NextResponse.json(data ?? []);
+
+    // Generate short-lived signed links so the admin can open/preview uploaded files
+    const rows = data ?? [];
+    await Promise.all(
+      rows.map(async (row: any) => {
+        const docs = row.documents && typeof row.documents === "object" ? row.documents : {};
+        const links: Record<string, any> = {};
+        await Promise.all(
+          Object.entries(docs).map(async ([key, f]: [string, any]) => {
+            if (!f?.path) return;
+            const { data: signed } = await db.storage
+              .from("submission-documents")
+              .createSignedUrl(f.path, 60 * 60);
+            if (signed?.signedUrl) links[key] = { ...f, url: signed.signedUrl };
+          })
+        );
+        row.document_links = links;
+      })
+    );
+    return NextResponse.json(rows);
   } catch (err: any) {
     return NextResponse.json({ error: String(err) }, { status: 500 });
   }
@@ -51,11 +70,23 @@ export async function POST(req: NextRequest) {
     }
 
     const db = getServiceRoleClient();
-    const { data, error } = await db
+    let detailsSaved = true;
+    let { data, error } = await db
       .from("firm_applications")
       .insert({ ...body, submitted_by_user_id: user.id, status: "pending" })
       .select()
       .single();
+
+    // If the new `documents` / `submission_details` columns are not created yet, still save the application
+    if (error && /documents|submission_details|column/i.test(error.message || "")) {
+      const { documents: _d, submission_details: _s, ...legacyBody } = body;
+      detailsSaved = false;
+      ({ data, error } = await db
+        .from("firm_applications")
+        .insert({ ...legacyBody, submitted_by_user_id: user.id, status: "pending" })
+        .select()
+        .single());
+    }
 
     if (error) throw error;
 
@@ -74,7 +105,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    return NextResponse.json({ success: true, id: data.id, email_sent: emailSent });
+    return NextResponse.json({ success: true, id: data.id, email_sent: emailSent, details_saved: detailsSaved });
   } catch (err: any) {
     return NextResponse.json({ error: String(err) }, { status: 500 });
   }

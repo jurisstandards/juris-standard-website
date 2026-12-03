@@ -1,21 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-import AdminNavLinks from "@/components/admin/AdminNavLinks";
+import { authFetch } from "@/lib/authFetch";
+import AdminNavLinks, { NavItem } from "@/components/admin/AdminNavLinks";
 import {
-  LayoutDashboard, FileText, ClipboardList, Users, ArrowLeft, Shield, Loader2,
+  LayoutDashboard, FileText, ClipboardList, Users, ArrowLeft, Shield,
+  Loader2, Layers, Sliders, BookOpen, ExternalLink, Menu, X, LogOut,
 } from "lucide-react";
-
-const navItems = [
-  { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
-  { href: "/admin/records", label: "Records", icon: FileText },
-  { href: "/admin/applications", label: "Applications", icon: ClipboardList },
-  { href: "/admin/users", label: "Users", icon: Users },
-  { href: "/admin/magazine", label: "Magazine", icon: FileText },
-];
 
 const ADMIN_EMAILS = ["jurisstandard@gmail.com"];
 
@@ -27,18 +21,44 @@ type AuthState =
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [auth, setAuth] = useState<AuthState>({ status: "loading" });
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [pendingCount, setPendingCount] = useState(0);
+  const [inquiryCount, setInquiryCount] = useState(0);
+
+  const loadBadges = useCallback(async () => {
+    try {
+      const [appsRes, inqRes] = await Promise.all([
+        authFetch("/api/admin/applications"),
+        authFetch("/api/network-inquiries"),
+      ]);
+      if (appsRes.ok) {
+        const apps = await appsRes.json();
+        if (Array.isArray(apps)) {
+          setPendingCount(apps.filter((a: any) => a.status === "pending").length);
+        }
+      }
+      if (inqRes.ok) {
+        const inqs = await inqRes.json();
+        if (Array.isArray(inqs)) {
+          setInquiryCount(inqs.filter((i: any) => i.status === "new").length);
+        }
+      }
+    } catch {
+      // Ignore badge fetch errors
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
 
     async function check() {
-      // The site stores the Supabase session in the browser (localStorage),
-      // so the admin check must happen client-side.
-      const { data: { session } } = await supabase.auth.getSession();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
       const user = session?.user;
 
       if (!user) {
-        router.replace("/login");
+        router.replace("/login?redirect=/admin");
         return;
       }
 
@@ -55,82 +75,223 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       }
 
       if (cancelled) return;
-      setAuth(isAdmin ? { status: "ok", email } : { status: "denied" });
+      if (isAdmin) {
+        setAuth({ status: "ok", email });
+        loadBadges();
+      } else {
+        setAuth({ status: "denied" });
+      }
     }
 
     check();
-    return () => { cancelled = true; };
-  }, [router]);
+    return () => {
+      cancelled = true;
+    };
+  }, [router, loadBadges]);
+
+  const handleSignOut = async () => {
+    await supabase.auth.signOut();
+    router.replace("/login");
+  };
 
   if (auth.status === "loading") {
     return (
-      <div className="min-h-screen bg-[#101217] flex items-center justify-center">
-        <Loader2 className="w-6 h-6 text-[#E3C888] animate-spin" />
+      <div className="min-h-screen bg-[#040404] flex flex-col items-center justify-center gap-3">
+        <Loader2 className="w-7 h-7 text-[#C5A059] animate-spin" />
+        <span className="text-[10px] uppercase tracking-[0.28em] text-[#C5A059]/75">
+          Authenticating Command Console
+        </span>
       </div>
     );
   }
 
   if (auth.status === "denied") {
     return (
-      <div className="min-h-screen bg-[#101217] text-white flex flex-col items-center justify-center">
-        <h1 className="text-2xl font-serif text-[#CBAA69] mb-4">Access Denied</h1>
-        <p className="text-white/80 mb-8">Your account does not have admin privileges.</p>
-        <Link href="/" className="px-6 py-2 bg-[#CBAA69] text-black font-semibold rounded-[2px]">Return to Home</Link>
+      <div className="min-h-screen bg-[#040404] text-white flex flex-col items-center justify-center px-6 text-center">
+        <div className="max-w-md p-10 bg-[#0a0a0a] border border-[#C5A059]/30 rounded-[3px] shadow-2xl">
+          <Shield className="w-10 h-10 text-[#C5A059] mx-auto mb-4" strokeWidth={1.4} />
+          <h1 className="text-2xl font-serif text-white mb-2">Administrative Access Required</h1>
+          <p className="text-sm text-white/55 mb-8 leading-relaxed">
+            Your account does not currently hold institutional administrator privileges.
+          </p>
+          <Link
+            href="/"
+            className="jf-btn-primary inline-flex items-center justify-center px-6 py-3 text-xs font-bold uppercase tracking-[0.2em] rounded-[2px]"
+          >
+            Return to Website
+          </Link>
+        </div>
       </div>
     );
   }
 
+  const navItems: NavItem[] = [
+    {
+      group: "Command",
+      href: "/admin",
+      label: "Executive Overview",
+      sublabel: "KPIs, health & quick switches",
+      icon: LayoutDashboard,
+      exact: true,
+    },
+    {
+      group: "Index & Editorial",
+      href: "/admin/divisions",
+      label: "Divisions & Categories",
+      sublabel: "Order 1st/2nd/3rd & show/hide",
+      icon: Layers,
+    },
+    {
+      group: "Index & Editorial",
+      href: "/admin/records",
+      label: "Index Records",
+      sublabel: "Publish, edit & rank entries",
+      icon: FileText,
+    },
+    {
+      group: "Index & Editorial",
+      href: "/admin/applications",
+      label: "Submissions Queue",
+      sublabel: "Review & approve applicants",
+      icon: ClipboardList,
+      badge: pendingCount,
+    },
+    {
+      group: "Website & Governance",
+      href: "/admin/settings",
+      label: "Site & Network Control",
+      sublabel: "Navbar, banner & charter leads",
+      icon: Sliders,
+      badge: inquiryCount,
+    },
+    {
+      group: "Website & Governance",
+      href: "/admin/magazine",
+      label: "Digital Magazine",
+      sublabel: "Editorial spreads & pages",
+      icon: BookOpen,
+    },
+    {
+      group: "Website & Governance",
+      href: "/admin/users",
+      label: "Members & Roles",
+      sublabel: "Accounts & admin permissions",
+      icon: Users,
+    },
+  ];
+
   return (
-    <div className="min-h-screen bg-[#15171c] text-white flex flex-col font-sans">
-      {/* Top Bar */}
-      <header className="fixed top-0 left-0 right-0 z-50 h-14 bg-gradient-to-r from-[#1f232b] to-[#181b21] border-b border-white/15 shadow-lg shadow-black/30 flex items-center px-6 gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-[2px] h-5 bg-[#CBAA69]" />
-          <span className="text-[0.76rem] uppercase tracking-[0.35em] text-[#E3C888] font-semibold">
-            Juris Standard
-          </span>
-          <span className="text-white/65 text-[0.85rem]">/</span>
-          <span className="text-[0.76rem] uppercase tracking-[0.25em] text-white/80">
-            Admin Panel
-          </span>
-        </div>
-        <div className="ml-auto flex items-center gap-5">
-          <div className="flex items-center gap-2 text-[0.72rem] uppercase tracking-widest text-[#E3C888]">
-            <Shield className="w-3 h-3" />
-            <span>{auth.email}</span>
+    <div className="min-h-screen bg-[#050505] text-white flex flex-col font-sans selection:bg-[#C5A059]/30">
+      {/* Top Command Header */}
+      <header className="fixed top-0 left-0 right-0 z-50 h-16 bg-[#070707]/95 backdrop-blur-xl border-b border-[#C5A059]/20 flex items-center px-5 lg:px-8 gap-4">
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+          className="lg:hidden p-2 text-white/70 hover:text-[#C5A059] border border-white/10 rounded-[2px]"
+          aria-label="Toggle admin menu"
+        >
+          {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+        </button>
+
+        <Link href="/admin" className="flex items-center gap-3.5">
+          <div className="w-[3px] h-7 bg-gradient-to-b from-[#E3CDA4] via-[#C5A059] to-[#7a6030] rounded-full" />
+          <div className="flex flex-col">
+            <span className="font-serif text-sm tracking-[0.22em] uppercase text-white">
+              The Juris Standard™
+            </span>
+            <span className="text-[9.5px] uppercase tracking-[0.26em] text-[#C5A059]">
+              Executive Command Console
+            </span>
           </div>
+        </Link>
+
+        {/* Quick Live Preview Links (Desktop) */}
+        <div className="hidden xl:flex items-center gap-1 ml-8 pl-8 border-l border-white/10">
+          <span className="text-[10px] uppercase tracking-[0.2em] text-white/35 mr-2">
+            Live View:
+          </span>
+          {[
+            { label: "Homepage", href: "/" },
+            { label: "Law Firms", href: "/juris-index/law-firms" },
+            { label: "Corporate Elite", href: "/juris-index/professionals/corporate-elite" },
+            { label: "Network", href: "/network" },
+          ].map((l) => (
+            <a
+              key={l.href}
+              href={l.href}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 text-[10px] uppercase tracking-[0.15em] text-white/55 hover:text-[#E3CDA4] hover:bg-white/[0.04] rounded-[2px] transition-colors"
+            >
+              <span>{l.label}</span>
+              <ExternalLink className="w-2.5 h-2.5 opacity-60" />
+            </a>
+          ))}
+        </div>
+
+        <div className="ml-auto flex items-center gap-3 sm:gap-4">
+          <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#C5A059]/10 border border-[#C5A059]/30 text-[10px] uppercase tracking-[0.16em] text-[#E3CDA4]">
+            <Shield className="w-3 h-3 text-[#C5A059]" />
+            <span className="max-w-[180px] truncate">{auth.email}</span>
+          </div>
+
           <Link
             href="/"
-            className="flex items-center gap-1.5 text-[0.72rem] uppercase tracking-[0.2em] text-white/65 hover:text-white transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-white/10 hover:border-[#C5A059]/45 text-[10px] uppercase tracking-[0.18em] text-white/70 hover:text-white rounded-[2px] transition-colors"
           >
             <ArrowLeft className="w-3 h-3" />
-            Back to Site
+            <span className="hidden sm:inline">Live Site</span>
           </Link>
+
+          <button
+            type="button"
+            onClick={handleSignOut}
+            title="Sign out"
+            className="p-2 border border-white/10 hover:border-red-500/40 text-white/50 hover:text-red-400 rounded-[2px] transition-colors cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+          </button>
         </div>
       </header>
 
-      <div className="flex flex-1 pt-14">
+      <div className="flex flex-1 pt-16">
+        {/* Mobile Backdrop */}
+        {mobileMenuOpen && (
+          <div
+            onClick={() => setMobileMenuOpen(false)}
+            className="fixed inset-0 bg-black/75 z-30 lg:hidden"
+          />
+        )}
+
         {/* Sidebar */}
-        <aside className="fixed top-14 left-0 bottom-0 w-64 bg-gradient-to-b from-[#1f232b] to-[#14161b] border-r border-white/15 flex flex-col z-40">
-          <nav className="flex-1 py-6 px-3">
-            <p className="text-[0.72rem] uppercase tracking-[0.3em] text-white/65 px-3 mb-4 font-semibold">
-              Navigation
-            </p>
-            <div className="flex flex-col gap-1">
-              <AdminNavLinks items={navItems} />
-            </div>
+        <aside
+          className={`fixed top-16 left-0 bottom-0 w-68 bg-[#070707] border-r border-white/[0.08] flex flex-col z-40 transition-transform duration-200 ${
+            mobileMenuOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+          }`}
+        >
+          <nav className="flex-1 py-6 px-3.5 overflow-y-auto">
+            <AdminNavLinks items={navItems} onNavigate={() => setMobileMenuOpen(false)} />
           </nav>
-          <div className="p-3 border-t border-white/15">
-            <div className="px-3 py-2">
-              <p className="text-[0.72rem] uppercase tracking-widest text-white/65">Juris Standard</p>
-              <p className="text-[0.72rem] text-white/65 mt-0.5">Admin Console v2.0</p>
+
+          <div className="p-4 border-t border-white/[0.07] bg-[#050505]">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.22em] text-[#C5A059] font-semibold">
+                  Institutional CMS
+                </p>
+                <p className="text-[10px] text-white/40 mt-0.5">
+                  Real-time Index &amp; Site Engine
+                </p>
+              </div>
+              <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]" />
             </div>
           </div>
         </aside>
 
-        {/* Main Content */}
-        <main className="flex-1 ml-64 min-h-[calc(100vh-56px)] bg-gradient-to-br from-[#1b1e25] via-[#1d2028] to-[#15171c]">
-          {children}
+        {/* Main Workspace */}
+        <main className="flex-1 lg:ml-68 min-h-[calc(100vh-64px)] bg-gradient-to-b from-[#080808] to-[#050505] relative">
+          <div className="absolute top-0 right-0 w-[500px] h-[350px] bg-[radial-gradient(ellipse_at_top_right,rgba(197,160,89,0.05)_0%,transparent_70%)] pointer-events-none" />
+          <div className="relative z-10">{children}</div>
         </main>
       </div>
     </div>

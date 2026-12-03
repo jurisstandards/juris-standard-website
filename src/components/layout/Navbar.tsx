@@ -8,6 +8,7 @@ import { useCountryStore } from "@/lib/countryStore";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
 import { User, LogOut, LayoutDashboard, Globe, ChevronDown } from "lucide-react";
+import { DEFAULT_SITE_CONFIG, fetchSiteConfigClient, SiteConfig } from "@/lib/siteConfig";
 
 const navLinks = [
   { name: "Home", href: "/" },
@@ -30,6 +31,7 @@ export function Navbar() {
 
   const [user, setUser] = useState<any>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [siteCfg, setSiteCfg] = useState<SiteConfig>(DEFAULT_SITE_CONFIG);
   const [showDropdown, setShowDropdown] = useState(false);
   const [showCountryDropdown, setShowCountryDropdown] = useState(false);
   const { selectedCountry, setCountry, hasAutoDetected, setAutoDetected } = useCountryStore();
@@ -56,6 +58,10 @@ export function Navbar() {
         .catch(() => setAutoDetected(true));
     }
   }, [hasAutoDetected, setCountry, setAutoDetected]);
+
+  useEffect(() => {
+    fetchSiteConfigClient().then((cfg) => setSiteCfg(cfg));
+  }, []);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -128,15 +134,40 @@ export function Navbar() {
         .join("")
     : "";
 
+  const activeNavLinks = (siteCfg.navigation?.length ? siteCfg.navigation : navLinks.map(l => ({ ...l, visible: true }))).filter(
+    (l) => l.visible !== false
+  );
+
   return (
     <nav
       className={cn(
         "fixed top-0 left-0 right-0 z-50 transition-all duration-500 border-b border-transparent",
         scrolled
-          ? "bg-black/95 backdrop-blur-xl border-white/10 py-3 shadow-[0_4px_30px_rgba(0,0,0,0.5)]"
-          : "bg-transparent py-5"
+          ? "bg-black/95 backdrop-blur-xl border-white/10 pb-3 shadow-[0_4px_30px_rgba(0,0,0,0.5)]"
+          : "bg-transparent pb-5",
+        siteCfg.announcement?.enabled ? "pt-0" : scrolled ? "pt-3" : "pt-5"
       )}
     >
+      {siteCfg.announcement?.enabled && siteCfg.announcement.text && (
+        <div className="w-full bg-[#0e0c08] border-b border-[#C5A059]/25 py-2 px-4 mb-3 flex items-center justify-center gap-3 text-center">
+          {siteCfg.announcement.badge && (
+            <span className="px-2 py-0.5 bg-[#C5A059]/15 border border-[#C5A059]/40 text-[#E3CDA4] text-[9px] font-bold uppercase tracking-[0.2em] rounded-[2px]">
+              {siteCfg.announcement.badge}
+            </span>
+          )}
+          <span className="text-[11px] text-white/80 tracking-wide font-light">
+            {siteCfg.announcement.text}
+          </span>
+          {siteCfg.announcement.linkLabel && siteCfg.announcement.linkHref && (
+            <Link
+              href={siteCfg.announcement.linkHref}
+              className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#C5A059] hover:text-[#E3CDA4] underline underline-offset-4"
+            >
+              {siteCfg.announcement.linkLabel} →
+            </Link>
+          )}
+        </div>
+      )}
       <div className="flex items-center justify-between mx-auto max-w-[2000px] w-full px-6 md:px-12 lg:px-16 xl:px-24">
         {/* ── Logo ── */}
         <Link href="/" className="flex items-center group relative flex-shrink-0">
@@ -168,7 +199,7 @@ export function Navbar() {
         {/* ── Desktop Nav (hidden below lg) ── */}
         <div className="hidden lg:flex items-center gap-1 xl:gap-2 flex-shrink-0">
           {/* Navigation Links */}
-          {navLinks.map((link) => {
+          {activeNavLinks.map((link) => {
             const isIndexLink = link.href === "/enter-the-index";
             const onIndexPage = pathname === "/enter-the-index";
             const isActive = pathname === link.href;
@@ -290,15 +321,17 @@ export function Navbar() {
               </Link>
             )}
 
-            <Link
-              href="/request-access"
-              className="group relative inline-flex items-center justify-center whitespace-nowrap px-4 xl:px-5 py-2 bg-transparent border border-gold-500/30 text-gold-300 text-[10px] xl:text-[11px] font-semibold uppercase tracking-widest rounded-sm overflow-hidden transition-all duration-300 hover:border-gold-400 hover:text-white hover:bg-gold-500/5 shadow-[0_0_15px_rgba(212,175,55,0.05)] hover:shadow-[0_0_25px_rgba(212,175,55,0.15)]"
-            >
-              <span className="relative z-10 flex items-center gap-2">
-                Request Access
-                <span className="transform transition-transform duration-300 group-hover:translate-x-1">&rarr;</span>
-              </span>
-            </Link>
+            {siteCfg.general.showRequestAccessCta !== false && (
+              <Link
+                href="/request-access"
+                className="group relative inline-flex items-center justify-center whitespace-nowrap px-4 xl:px-5 py-2 bg-transparent border border-gold-500/30 text-gold-300 text-[10px] xl:text-[11px] font-semibold uppercase tracking-widest rounded-sm overflow-hidden transition-all duration-300 hover:border-gold-400 hover:text-white hover:bg-gold-500/5 shadow-[0_0_15px_rgba(212,175,55,0.05)] hover:shadow-[0_0_25px_rgba(212,175,55,0.15)]"
+              >
+                <span className="relative z-10 flex items-center gap-2">
+                  {siteCfg.general.requestAccessLabel || "Request Access"}
+                  <span className="transform transition-transform duration-300 group-hover:translate-x-1">&rarr;</span>
+                </span>
+              </Link>
+            )}
           </div>
         </div>
       </div>
