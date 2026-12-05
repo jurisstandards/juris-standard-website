@@ -98,9 +98,13 @@ export interface ProfileData {
 
 export interface UploadedFile {
   path: string;
+  bucket?: string;
+  url?: string;
+  previewUrl?: string;
   name: string;
   size: number;
   type: string;
+  kind?: string;
 }
 
 interface SubmissionState {

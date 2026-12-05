@@ -34,6 +34,8 @@ interface DirectoryRecord {
   year: string;
   type: string;
   href: string;
+  thumbUrl?: string;
+  isLogo?: boolean;
 }
 
 const FALLBACK_RECORDS: DirectoryRecord[] = [
@@ -130,18 +132,27 @@ export default function ExploreIndexPage() {
         const data = await res.json();
         if (Array.isArray(data) && data.length > 0) {
           const active = data
-            .filter((r: any) => r.status === "active")
-            .map((r: any) => ({
-              id: r.id || "JS-2026-REC",
-              name: r.name || "Recognised Entity",
-              division: r.division || "Law Firm Excellence™",
-              category: r.category || "Principal Record",
-              location: r.location || r.jurisdiction || "India",
-              jurisdiction: r.jurisdiction || "India",
-              year: r.year || "2026",
-              type: r.firmInfo?.description || r.type || r.designation || "Verified Recognition",
-              href: `/juris-index/record/${encodeURIComponent(r.id)}`,
-            }));
+            .filter((r: any) => r.status === "active" && r.is_visible !== false)
+            .map((r: any) => {
+              const divBase = divisionToHref(r.division);
+              return {
+                id: r.recognitionId || r.id || "JS-2026-REC",
+                name: r.name || "Recognised Entity",
+                division: r.division || "Law Firm Excellence™",
+                category: r.category || "Principal Record",
+                location: r.location || r.jurisdiction || "India",
+                jurisdiction: r.jurisdiction || "India",
+                year: r.year || "2026",
+                type:
+                  r.firmInfo?.designation ||
+                  r.firmInfo?.description ||
+                  r.type ||
+                  "Verified Recognition",
+                href: r.id ? `${divBase}/${encodeURIComponent(r.id)}` : divBase,
+                thumbUrl: r.firmInfo?.logo_url || r.firmInfo?.photo_url || "",
+                isLogo: Boolean(r.firmInfo?.logo_url),
+              };
+            });
           if (active.length > 0) {
             setRecords(active);
           }
@@ -579,8 +590,15 @@ export default function ExploreIndexPage() {
 
                     {/* Entity Name & Subtitle */}
                     <div className="flex items-start gap-3.5 mb-4">
-                      <div className="w-10 h-10 rounded-lg bg-white/[0.03] border border-white/10 group-hover:border-gold-500/35 flex items-center justify-center flex-shrink-0 mt-0.5 transition-colors">
-                        {rec.division.toLowerCase().includes("firm") ? (
+                      <div className="w-10 h-10 rounded-lg bg-white/[0.03] border border-white/10 group-hover:border-gold-500/35 flex items-center justify-center flex-shrink-0 mt-0.5 transition-colors overflow-hidden">
+                        {rec.thumbUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={rec.thumbUrl}
+                            alt={rec.name}
+                            className={rec.isLogo ? "w-full h-full object-contain p-1.5" : "w-full h-full object-cover"}
+                          />
+                        ) : rec.division.toLowerCase().includes("firm") ? (
                           <Building2 className="w-4 h-4 text-gold-400" strokeWidth={1.5} />
                         ) : (
                           <User className="w-4 h-4 text-gold-400" strokeWidth={1.5} />

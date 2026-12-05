@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
@@ -18,8 +19,65 @@ import { useAppStore } from "@/lib/store";
 
 
 
+const FALLBACK_HOME_INSIGHTS = [
+  {
+    category: "Thought Leadership",
+    title: "Independent Counsel Judgement in an Era of Algorithmic Certainty",
+    date: "14 October 2026",
+    readTime: "4 min read",
+    href: "/insights/independent-counsel-judgement-in-an-era-of-algorithmic-certainty",
+  },
+  {
+    category: "Articles",
+    title: "Sovereign Considerations in Multi-Jurisdictional Arbitration Enforcement",
+    date: "8 October 2026",
+    readTime: "3 min read",
+    href: "/insights/sovereign-considerations-in-multi-jurisdictional-arbitration-enforcement",
+  },
+  {
+    category: "Commentary",
+    title: "The Evolving Stewardship of the Modern General Counsel",
+    date: "29 September 2026",
+    readTime: "3 min read",
+    href: "/insights/the-evolving-constitutional-role-of-the-general-counsel",
+  },
+  {
+    category: "Articles",
+    title: "Craft, Candour and Restraint in Appellate Written Advocacy",
+    date: "18 September 2026",
+    readTime: "3 min read",
+    href: "/insights/craft-and-restraint-in-appellate-written-advocacy",
+  },
+];
+
 export default function Home() {
   const isGlobeLoaded = useAppStore((state) => state.isGlobeLoaded);
+  const [homeInsights, setHomeInsights] = useState(FALLBACK_HOME_INSIGHTS);
+
+  useEffect(() => {
+    fetch("/api/insights")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data.articles) && data.articles.length > 0) {
+          setHomeInsights(
+            data.articles.slice(0, 4).map((a: any) => ({
+              category: a.category,
+              title: a.title,
+              date: a.publishedAt
+                ? new Date(a.publishedAt).toLocaleDateString("en-GB", {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                  })
+                : "Published",
+              readTime: `${a.readingTimeMinutes || 4} min read`,
+              href: `/insights/${a.slug}`,
+            }))
+          );
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   return (
     <main className="min-h-screen bg-background selection:bg-gold-500/30 overflow-x-hidden relative">
@@ -450,45 +508,27 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 8. Latest Insights */}
+      {/* 8. Insights & Editorial */}
       <section className="py-20 relative z-10">
         <div className="w-full px-8 md:px-16 lg:px-24 xl:px-32">
           <SectionHeader 
-            title="Latest Insights" 
-            actionText="View All Insights"
+            title="Insights & Editorial" 
+            actionText="View All Publications"
             actionHref="/insights"
             icon={<Megaphone className="w-6 h-6 text-gold-400" strokeWidth={1.5} />}
           />
           
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            <InsightCard 
-              category="Analysis"
-              title="The Future of Legal Work in an AI-Driven World"
-              date="May 15, 2024"
-              readTime="8 min read"
-              href="/insights"
-            />
-            <InsightCard 
-              category="Report"
-              title="India Legal Market Report 2024"
-              date="May 10, 2024"
-              readTime="Report"
-              href="/insights"
-            />
-            <InsightCard 
-              category="Interview"
-              title="GC Spotlight: Driving Strategy from the Boardroom"
-              date="May 8, 2024"
-              readTime="12 min read"
-              href="/insights"
-            />
-            <InsightCard 
-              category="Trends"
-              title="Arbitration Trends Shaping Global Disputes"
-              date="May 5, 2024"
-              readTime="6 min read"
-              href="/insights"
-            />
+            {homeInsights.map((item) => (
+              <InsightCard
+                key={item.href}
+                category={item.category}
+                title={item.title}
+                date={item.date}
+                readTime={item.readTime}
+                href={item.href}
+              />
+            ))}
           </div>
         </div>
       </section>

@@ -2,31 +2,60 @@
 
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { authFetch } from "@/lib/authFetch";
 import AdminNavLinks, { NavItem } from "@/components/admin/AdminNavLinks";
 import {
-  LayoutDashboard, FileText, ClipboardList, Users, ArrowLeft, Shield,
-  Loader2, Layers, Sliders, BookOpen, ExternalLink, Menu, X, LogOut,
+  LayoutDashboard,
+  FileText,
+  ClipboardList,
+  Users,
+  ArrowLeft,
+  Shield,
+  Loader2,
+  Layers,
+  Sliders,
+  BookOpen,
+  ExternalLink,
+  Menu,
+  X,
+  LogOut,
+  Feather,
 } from "lucide-react";
 
 const ADMIN_EMAILS = ["jurisstandard@gmail.com"];
 
+type StaffRole = "admin" | "editor" | "contributor";
+
 type AuthState =
   | { status: "loading" }
   | { status: "denied" }
-  | { status: "ok"; email: string };
+  | { status: "ok"; email: string; role: StaffRole };
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [auth, setAuth] = useState<AuthState>({ status: "loading" });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
   const [inquiryCount, setInquiryCount] = useState(0);
+  const [editorialReviewCount, setEditorialReviewCount] = useState(0);
 
-  const loadBadges = useCallback(async () => {
+  const loadBadges = useCallback(async (role: StaffRole) => {
     try {
+      const edRes = await authFetch("/api/admin/insights");
+      if (edRes.ok) {
+        const edData = await edRes.json();
+        if (Array.isArray(edData.articles)) {
+          setEditorialReviewCount(
+            edData.articles.filter((a: any) => a.status === "review").length
+          );
+        }
+      }
+
+      if (role !== "admin") return;
+
       const [appsRes, inqRes] = await Promise.all([
         authFetch("/api/admin/applications"),
         authFetch("/api/network-inquiries"),
@@ -63,21 +92,26 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       }
 
       const email = user.email ?? "";
-      let isAdmin = ADMIN_EMAILS.includes(email.toLowerCase());
+      let resolvedRole: StaffRole | null = ADMIN_EMAILS.includes(email.toLowerCase())
+        ? "admin"
+        : null;
 
-      if (!isAdmin) {
+      if (!resolvedRole) {
         const { data: profile } = await supabase
           .from("profiles")
           .select("role")
           .eq("id", user.id)
           .maybeSingle();
-        isAdmin = profile?.role?.toLowerCase() === "admin";
+        const r = profile?.role?.toLowerCase();
+        if (r === "admin" || r === "editor" || r === "contributor") {
+          resolvedRole = r;
+        }
       }
 
       if (cancelled) return;
-      if (isAdmin) {
-        setAuth({ status: "ok", email });
-        loadBadges();
+      if (resolvedRole) {
+        setAuth({ status: "ok", email, role: resolvedRole });
+        loadBadges(resolvedRole);
       } else {
         setAuth({ status: "denied" });
       }
@@ -88,6 +122,18 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       cancelled = true;
     };
   }, [router, loadBadges]);
+
+  // Redirect editors/contributors strictly to /admin/insights if they open another admin page
+  useEffect(() => {
+    if (
+      auth.status === "ok" &&
+      auth.role !== "admin" &&
+      pathname &&
+      !pathname.startsWith("/admin/insights")
+    ) {
+      router.replace("/admin/insights");
+    }
+  }, [auth, pathname, router]);
 
   const handleSignOut = async () => {
     await supabase.auth.signOut();
@@ -112,7 +158,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <Shield className="w-10 h-10 text-[#C5A059] mx-auto mb-4" strokeWidth={1.4} />
           <h1 className="text-2xl font-serif text-white mb-2">Administrative Access Required</h1>
           <p className="text-sm text-white/55 mb-8 leading-relaxed">
-            Your account does not currently hold institutional administrator privileges.
+            Your account does not currently hold institutional administrator or editorial privileges.
           </p>
           <Link
             href="/"
@@ -125,7 +171,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     );
   }
 
-  const navItems: NavItem[] = [
+  const allNavItems: NavItem[] = [
     {
       group: "Command",
       href: "/admin",
@@ -133,6 +179,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       sublabel: "KPIs, health & quick switches",
       icon: LayoutDashboard,
       exact: true,
+    },
+    {
+      group: "Index & Editorial",
+      href: "/admin/insights",
+      label: "Insights & Editorial",
+      sublabel: "Articles, selection & publishing",
+      icon: Feather,
+      badge: editorialReviewCount,
     },
     {
       group: "Index & Editorial",
@@ -175,10 +229,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       group: "Website & Governance",
       href: "/admin/users",
       label: "Members & Roles",
-      sublabel: "Accounts & admin permissions",
+      sublabel: "Admin, editor & contributor access",
       icon: Users,
     },
   ];
+
+  const navItems =
+    auth.role === "admin"
+      ? allNavItems
+      : allNavItems.filter((item) => item.href === "/admin/insights");
 
   return (
     <div className="min-h-screen bg-[#050505] text-white flex flex-col font-sans selection:bg-[#C5A059]/30">
@@ -193,14 +252,19 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
         </button>
 
-        <Link href="/admin" className="flex items-center gap-3.5">
+        <Link
+          href={auth.role === "admin" ? "/admin" : "/admin/insights"}
+          className="flex items-center gap-3.5"
+        >
           <div className="w-[3px] h-7 bg-gradient-to-b from-[#E3CDA4] via-[#C5A059] to-[#7a6030] rounded-full" />
           <div className="flex flex-col">
             <span className="font-serif text-sm tracking-[0.22em] uppercase text-white">
               The Juris Standard™
             </span>
             <span className="text-[9.5px] uppercase tracking-[0.26em] text-[#C5A059]">
-              Executive Command Console
+              {auth.role === "admin"
+                ? "Executive Command Console"
+                : "Editorial Management System"}
             </span>
           </div>
         </Link>
@@ -212,8 +276,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </span>
           {[
             { label: "Homepage", href: "/" },
+            { label: "Insights", href: "/insights" },
+            { label: "About", href: "/about" },
             { label: "Law Firms", href: "/juris-index/law-firms" },
-            { label: "Corporate Elite", href: "/juris-index/professionals/corporate-elite" },
             { label: "Network", href: "/network" },
           ].map((l) => (
             <a
@@ -280,7 +345,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   Institutional CMS
                 </p>
                 <p className="text-[10px] text-white/40 mt-0.5">
-                  Real-time Index &amp; Site Engine
+                  Real-time Index &amp; Editorial Engine
                 </p>
               </div>
               <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]" />

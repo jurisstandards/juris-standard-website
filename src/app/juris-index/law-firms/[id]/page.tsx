@@ -26,7 +26,7 @@ interface JurisRecord {
   badge: string;
   logoType: string;
   whyThisRecord: string;
-  firmInfo: { founded?: string; size?: string; description?: string };
+  firmInfo: { founded?: string; size?: string; description?: string; logo_url?: string; photo_url?: string };
   recognitionHistory: { year: string; division: string; category: string }[];
   relatedRecords: { name: string; type: string; id: string }[];
 }
@@ -103,6 +103,31 @@ export default async function JurisStandardRecordPage({
                   Law Firm Excellence™
                 </h4>
               </div>
+
+              {(record.firmInfo?.logo_url || record.firmInfo?.photo_url) && (
+                <div className="flex items-center gap-4 mb-6">
+                  {record.firmInfo?.logo_url && (
+                    <div className="h-20 max-w-[220px] px-5 py-3 rounded-[3px] border border-[#CBAA69]/35 bg-[#070707]/90 flex items-center justify-center shadow-[0_12px_35px_rgba(0,0,0,0.85)]">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={record.firmInfo.logo_url}
+                        alt={`${record.name} Official Logo`}
+                        className="max-h-full max-w-full object-contain"
+                      />
+                    </div>
+                  )}
+                  {record.firmInfo?.photo_url && record.firmInfo.photo_url !== record.firmInfo.logo_url && (
+                    <div className="w-20 h-20 rounded-[3px] border border-[#CBAA69]/35 bg-[#070707] overflow-hidden shadow-[0_12px_35px_rgba(0,0,0,0.85)]">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={record.firmInfo.photo_url}
+                        alt={record.name}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
               
               <h1 className="font-serif text-5xl md:text-6xl lg:text-7xl bg-gradient-to-b from-[#FFFFFF] via-[#EAEAEA] to-[#888888] bg-clip-text text-transparent tracking-wider uppercase mb-6 leading-[1.05] break-words drop-shadow-[0_2px_15px_rgba(255,255,255,0.1)]">
                 {record.name}

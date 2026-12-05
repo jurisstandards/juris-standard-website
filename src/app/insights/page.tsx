@@ -1,17 +1,32 @@
+import type { Metadata } from "next";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
-import { SectionHeader } from "@/components/ui/SectionHeader";
+import { getPublishedArticlesSorted } from "@/lib/editorialServer";
+import { selectFeaturedArticle } from "@/lib/editorialTypes";
+import { InsightsPublicationClient } from "@/components/insights/InsightsPublicationClient";
 
-export default function insightsPage() {
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Insights & Editorial | Juris Standard",
+  description:
+    "A considered publication of Juris Standard presenting legal thought, professional perspectives and ideas shaping the evolving legal landscape.",
+  openGraph: {
+    title: "Insights & Editorial | Juris Standard",
+    description:
+      "Independent Perspectives. Informed Voices. Ideas That Matter.",
+    type: "website",
+  },
+};
+
+export default async function InsightsPage() {
+  const articles = await getPublishedArticlesSorted();
+  const featured = selectFeaturedArticle(articles);
+
   return (
-    <main className="min-h-screen bg-background selection:bg-gold-500/30 overflow-x-hidden flex flex-col">
+    <main className="min-h-screen bg-[#050505] text-[#F5F2EB] selection:bg-[#CBAA69]/30 flex flex-col overflow-x-hidden">
       <Navbar />
-      <div className="flex-grow pt-32 pb-24 w-full px-8 md:px-16 lg:px-24 xl:px-32">
-        <SectionHeader title="Insights & Editorial" subtitle="Magazine/editorial articles, thought leadership, commentary." />
-        <div className="h-96 border border-white/5 bg-charcoal-900/50 flex items-center justify-center">
-           <span className="text-white/30 uppercase tracking-[0.2em] text-sm">Content coming soon</span>
-        </div>
-      </div>
+      <InsightsPublicationClient featured={featured} articles={articles} />
       <Footer />
     </main>
   );

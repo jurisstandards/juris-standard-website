@@ -27,6 +27,7 @@ interface LawyerRecord {
   practiceAreas?: string[];
   recognitionId?: string;
   photoUrl?: string;
+  logoUrl?: string;
 }
 
 const BANDS_META = [
@@ -190,6 +191,7 @@ export default function CorporateEliteTerminal() {
           practiceAreas: Array.isArray(l.practiceAreas) ? l.practiceAreas : [],
           recognitionId: l.recognitionId || "",
           photoUrl: l.firmInfo?.photo_url || l.photo_url || "",
+          logoUrl: l.firmInfo?.logo_url || "",
         }));
 
       const seedForBand: LawyerRecord[] = (seedMeta?.seed || []).map((s) => ({
@@ -302,91 +304,209 @@ export default function CorporateEliteTerminal() {
       )}
 
       {/* ════════════════════════════════════════════════════════════════
-          1. CINEMATIC HERO SECTION
+          1. ARCHITECTURAL LUXURY HERO SECTION
       ════════════════════════════════════════════════════════════════ */}
-      <section className="relative w-full min-h-[86vh] flex flex-col justify-end bg-[#040404] overflow-hidden pt-28 pb-12 border-b border-[#C5A059]/15">
+      <section className="relative w-full min-h-[90vh] flex flex-col justify-between bg-[#030303] overflow-hidden pt-28 md:pt-32 pb-10 border-b border-[#C5A059]/20">
+        {/* Bespoke Architectural Sanctuary Backdrop */}
         <div className="absolute inset-0 z-0 pointer-events-none">
-          <img
-            src="/collections/corporate_elite_bg.png"
-            alt="Corporate Elite Monument"
-            className="w-full h-full object-cover object-[72%_center] lg:object-right opacity-85"
-          />
           <div
-            className="absolute inset-0"
+            className="absolute inset-0 opacity-[0.22]"
             style={{
-              background:
-                "linear-gradient(95deg, #040404 0%, rgba(4,4,4,0.94) 36%, rgba(4,4,4,0.58) 60%, rgba(4,4,4,0.22) 100%)",
+              backgroundImage:
+                "repeating-linear-gradient(90deg, rgba(197,160,89,0.06) 0px, rgba(197,160,89,0.06) 1px, transparent 1px, transparent 110px)",
+              maskImage:
+                "radial-gradient(ellipse 80% 75% at 55% 45%, rgba(0,0,0,1) 20%, rgba(0,0,0,0) 85%)",
+              WebkitMaskImage:
+                "radial-gradient(ellipse 80% 75% at 55% 45%, rgba(0,0,0,1) 20%, rgba(0,0,0,0) 85%)",
             }}
           />
-          <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-[#040404] via-[#040404]/70 to-transparent" />
-          <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-[#040404] via-[#040404]/80 to-transparent" />
-          <div className="absolute top-1/3 left-0 w-[560px] h-[560px] bg-[radial-gradient(ellipse_at_center,rgba(197,160,89,0.08)_0%,transparent_70%)] -translate-x-1/4 pointer-events-none" />
+          <div className="absolute top-1/2 right-[4%] -translate-y-1/2 w-[620px] h-[620px] rounded-full bg-[radial-gradient(circle,rgba(197,160,89,0.16)_0%,rgba(197,160,89,0.04)_42%,transparent_72%)]" />
+          <div className="absolute top-[30%] left-[-8%] w-[520px] h-[520px] rounded-full bg-[radial-gradient(circle,rgba(197,160,89,0.07)_0%,transparent_70%)]" />
+          <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-[#030303] via-[#030303]/70 to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-[#040404] via-[#040404]/80 to-transparent" />
         </div>
 
-        <div className={`${containerClasses} relative z-10 flex flex-col`}>
-          {/* Eyebrow + Live Count Pill */}
-          <div className="flex flex-wrap items-center gap-4 mb-6">
-            <div className="flex items-center gap-3">
-              <span className="w-8 h-[1px] bg-[#C5A059]" />
-              <span className="text-[11px] uppercase tracking-[0.26em] text-[#C5A059] font-semibold">
-                {divConfig.heroEyebrow}
-              </span>
+        <div className={`${containerClasses} relative z-10 flex-1 flex flex-col justify-center`}>
+          {/* Main 12-Column Split: Editorial Authority (Left) + 3D Crystal Sculpture Vitrine (Right) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 xl:gap-14 items-center py-4 md:py-6">
+            {/* ── LEFT COLUMN (7 Cols): Classical Editorial Typography & Console ── */}
+            <div className="lg:col-span-7 flex flex-col">
+              <div className="flex flex-wrap items-center gap-3 mb-6">
+                <span className="inline-flex items-center gap-2 px-3 py-1 rounded-[2px] bg-[#C5A059]/12 border border-[#C5A059]/35 text-[10px] font-bold uppercase tracking-[0.24em] text-[#E3CDA4]">
+                  Division 02 / 06
+                </span>
+                <span className="hidden sm:inline-block w-5 h-[1px] bg-[#C5A059]/45" />
+                <span className="text-[10.5px] uppercase tracking-[0.26em] text-[#C5A059] font-semibold">
+                  {divConfig.heroEyebrow}
+                </span>
+              </div>
+
+              <h1 className="font-[family-name:var(--font-display-serif)] text-4xl sm:text-5xl md:text-6xl xl:text-[4.35rem] font-medium leading-[1.06] tracking-[0.06em] uppercase mb-3">
+                <span className="text-[#FFFFF0] block mb-1 drop-shadow-[0_6px_28px_rgba(0,0,0,0.95)]">
+                  Corporate
+                </span>
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#DFC286] via-[#FFF4D6] to-[#B69049] inline-block drop-shadow-[0_8px_30px_rgba(197,160,89,0.18)]">
+                  Elite
+                  <sup className="text-[0.32em] align-super ml-1.5 text-[#C5A059] font-sans font-semibold tracking-normal">
+                    ™
+                  </sup>
+                </span>
+              </h1>
+
+              <p className="font-[family-name:var(--font-editorial-serif)] italic text-lg sm:text-xl text-[#E3CDA4]/85 tracking-wide mb-5">
+                Commercial acumen, strategic counsel &amp; boardroom leadership.
+              </p>
+
+              <div className="border-l-2 border-[#C5A059]/45 pl-5 mb-8 max-w-xl">
+                <p className="text-neutral-300/90 text-sm md:text-[14.5px] leading-[1.78] font-light tracking-wide">
+                  {divConfig.heroSubtitle}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4 mb-9">
+                <Link
+                  href="/enter-the-index"
+                  className="jf-btn-primary group inline-flex items-center justify-center gap-3 px-7 py-3.5 text-[11px] font-bold uppercase tracking-[0.22em] rounded-[2px]"
+                >
+                  <span>Apply for Recognition</span>
+                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                </Link>
+
+                <button
+                  type="button"
+                  onClick={scrollToDirectory}
+                  className="jf-btn-outline inline-flex items-center justify-center gap-2.5 px-6 py-3.5 text-[11px] font-semibold uppercase tracking-[0.2em] rounded-[2px]"
+                >
+                  <span>Explore Directory</span>
+                </button>
+
+                <Link
+                  href="/methodology"
+                  className="group inline-flex items-center gap-2 px-2 py-2 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-white/60 hover:text-[#E3CDA4] transition-colors"
+                >
+                  <span>Methodology</span>
+                  <ArrowRight className="w-3 h-3 text-[#C5A059] group-hover:translate-x-0.5 transition-transform" />
+                </Link>
+              </div>
+
+              {/* Architectural 3-Pillar Institutional Console Strip */}
+              <div className="w-full max-w-2xl relative rounded-[2px] bg-gradient-to-b from-[#11100c]/95 via-[#0a0907]/95 to-[#060605]/95 backdrop-blur-2xl border border-[#C5A059]/22 shadow-[0_20px_50px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.05)] overflow-hidden">
+                <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-[#E3CDA4]/55 to-transparent pointer-events-none" />
+                <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-white/[0.07]">
+                  {[
+                    {
+                      icon: Landmark,
+                      code: "01 · REGISTRY",
+                      title: `${totalCounselCount} Counsel`,
+                      sub: "Verified Active Records",
+                    },
+                    {
+                      icon: ShieldCheck,
+                      code: "02 · GOVERNANCE",
+                      title: "Merit-Only",
+                      sub: "Independent Council Review",
+                    },
+                    {
+                      icon: Globe,
+                      code: "03 · REACH",
+                      title: "150+ Countries",
+                      sub: "Global Corporate Benchmark",
+                    },
+                  ].map((item) => (
+                    <div
+                      key={item.code}
+                      className="flex items-center gap-3.5 px-4 py-3.5 hover:bg-[#C5A059]/[0.04] transition-colors"
+                    >
+                      <div className="w-8 h-8 rounded-[2px] bg-[#C5A059]/10 border border-[#C5A059]/30 flex items-center justify-center shrink-0">
+                        <item.icon className="w-3.5 h-3.5 text-[#E3CDA4]" strokeWidth={1.5} />
+                      </div>
+                      <div className="min-w-0">
+                        <span className="block text-[9px] uppercase tracking-[0.2em] text-[#C5A059]/80 font-semibold">
+                          {item.code}
+                        </span>
+                        <span className="block text-xs font-semibold text-white tracking-wide truncate">
+                          {item.title}
+                        </span>
+                        <span className="block text-[10px] text-white/40 truncate">
+                          {item.sub}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
-            <span className="hidden sm:inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#C5A059]/[0.08] border border-[#C5A059]/25 text-[10px] uppercase tracking-[0.2em] text-[#E3CDA4]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#C5A059]" />
-              {totalCounselCount} Recognised Counsel
-            </span>
+
+            {/* ── RIGHT COLUMN (5 Cols): Museum Vitrine 3D Crystal Sculpture ── */}
+            <div className="lg:col-span-5 flex items-center justify-center relative">
+              <div className="hidden sm:block absolute w-[420px] h-[420px] xl:w-[460px] xl:h-[460px] rounded-full border border-[#C5A059]/10 pointer-events-none" />
+              <div className="hidden sm:block absolute w-[350px] h-[350px] xl:w-[390px] xl:h-[390px] rounded-full border border-dashed border-[#C5A059]/15 pointer-events-none" />
+
+              <div className="group relative w-full max-w-[410px] rounded-[4px] bg-gradient-to-b from-[#110e09]/90 via-[#060605]/95 to-[#020202]/98 border border-[#C5A059]/30 hover:border-[#C5A059]/60 transition-all duration-700 shadow-[0_30px_90px_rgba(0,0,0,0.95),0_0_55px_rgba(197,160,89,0.10),inset_0_1px_0_rgba(255,255,255,0.07)] p-6 sm:p-7 overflow-hidden">
+                <div className="absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#E3CDA4]/70 to-transparent" />
+
+                <span className="absolute top-2.5 left-2.5 w-3 h-3 border-t border-l border-[#E3CDA4]/60 pointer-events-none" />
+                <span className="absolute top-2.5 right-2.5 w-3 h-3 border-t border-r border-[#E3CDA4]/60 pointer-events-none" />
+                <span className="absolute bottom-2.5 left-2.5 w-3 h-3 border-b border-l border-[#E3CDA4]/60 pointer-events-none" />
+                <span className="absolute bottom-2.5 right-2.5 w-3 h-3 border-b border-r border-[#E3CDA4]/60 pointer-events-none" />
+
+                <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_48%,rgba(212,175,55,0.20)_0%,rgba(197,160,89,0.04)_48%,transparent_72%)] pointer-events-none" />
+
+                <div className="relative z-10 flex items-center justify-between pb-3 border-b border-white/[0.07]">
+                  <span className="text-[9.5px] font-semibold uppercase tracking-[0.24em] text-[#C5A059]">
+                    Official Insignia · 02
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-[9.5px] uppercase tracking-[0.2em] text-[#E3CDA4]/85">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
+                    2027 Edition
+                  </span>
+                </div>
+
+                <div className="relative z-10 h-[250px] sm:h-[280px] flex items-center justify-center my-2 mix-blend-lighten">
+                  <img
+                    src="/images/trophy_corporate_elite.jpg?v=2"
+                    alt="Corporate Elite Crystal Trophy"
+                    className="w-[88%] h-[88%] object-contain drop-shadow-[0_25px_40px_rgba(0,0,0,0.95)] group-hover:scale-105 transition-transform duration-700 ease-out"
+                    style={{
+                      filter: "contrast(1.08) brightness(1.05) saturate(1.08)",
+                      maskImage:
+                        "radial-gradient(ellipse at center, rgba(0,0,0,1) 58%, rgba(0,0,0,0) 96%)",
+                      WebkitMaskImage:
+                        "radial-gradient(ellipse at center, rgba(0,0,0,1) 58%, rgba(0,0,0,0) 96%)",
+                    }}
+                  />
+                </div>
+
+                <div className="relative z-10 pt-3.5 border-t border-white/[0.08] text-center">
+                  <p className="font-[family-name:var(--font-editorial-serif)] italic text-sm text-[#E3CDA4]/85 mb-2.5">
+                    &ldquo;Precision &amp; Mastery in Corporate Law&rdquo;
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-1.5">
+                    {bandsWithRecords.map((b, i) => (
+                      <button
+                        key={b.key}
+                        type="button"
+                        onClick={() => {
+                          setSelectedCategory(b.key);
+                          scrollToDirectory();
+                        }}
+                        className="px-2.5 py-1 rounded-[2px] bg-white/[0.03] hover:bg-[#C5A059]/18 border border-white/10 hover:border-[#C5A059]/50 text-[9px] uppercase tracking-[0.16em] text-white/65 hover:text-[#F3EADA] transition-all cursor-pointer"
+                      >
+                        {["I", "II", "III", "IV"][i] || `#${i + 1}`} · {b.shortLabel}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
-          {/* Main Display Heading */}
-          <h1 className="font-serif text-4xl sm:text-6xl lg:text-[4.75rem] xl:text-[5.25rem] font-normal leading-[1.03] tracking-[0.02em] mb-6 uppercase max-w-2xl">
-            <span className="text-white block mb-1.5 drop-shadow-[0_4px_24px_rgba(0,0,0,0.9)]">
-              CORPORATE
-            </span>
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#C5A059] via-[#EBD6A7] to-[#B08A44] inline-block">
-              ELITE
-              <sup className="text-[0.34em] align-super ml-1 text-[#C5A059] font-sans font-semibold">
-                ™
-              </sup>
-            </span>
-          </h1>
+          {/* ── STREAMLINED COMMAND SEARCH CONSOLE (Bottom Bridge) ── */}
+          <div className="w-full mt-6 relative z-10">
+            <div className="w-full bg-[#090806]/95 backdrop-blur-2xl border border-[#C5A059]/28 hover:border-[#C5A059]/50 transition-colors rounded-[2px] flex flex-col md:flex-row items-stretch shadow-[0_20px_50px_rgba(0,0,0,0.9)] overflow-hidden">
+              <div className="hidden md:block w-[3px] self-stretch bg-gradient-to-b from-[#E3CDA4] via-[#C5A059] to-[#7a6030]" />
 
-          <p className="text-neutral-300/90 text-sm md:text-[15px] max-w-xl mb-9 leading-[1.75] font-light tracking-wide">
-            {divConfig.heroSubtitle}
-          </p>
-
-          {/* Primary + Secondary CTAs & Trust Mark */}
-          <div className="flex flex-wrap items-center gap-4 sm:gap-5 mb-12">
-            <Link
-              href="/enter-the-index"
-              className="jf-btn-primary group inline-flex items-center justify-center gap-3 px-7 py-3.5 text-[11px] font-bold uppercase tracking-[0.22em] rounded-[2px]"
-            >
-              <span>Apply for Recognition</span>
-              <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-            </Link>
-
-            <button
-              type="button"
-              onClick={scrollToDirectory}
-              className="jf-btn-outline inline-flex items-center justify-center gap-2.5 px-6 py-3.5 text-[11px] font-semibold uppercase tracking-[0.2em] rounded-[2px]"
-            >
-              <span>Browse Directory</span>
-            </button>
-
-            <div className="flex items-center gap-2.5 pl-1">
-              <ShieldCheck className="w-4 h-4 text-[#C5A059] shrink-0" strokeWidth={1.6} />
-              <span className="text-[10px] uppercase tracking-[0.22em] text-white/55 font-medium">
-                Trusted by Corporate Leaders in 150+ Countries
-              </span>
-            </div>
-          </div>
-
-          {/* Architectural Integrated Search Bar */}
-          <div className="w-full relative z-10">
-            <div className="w-full bg-[#090909]/92 backdrop-blur-2xl border border-[#C5A059]/25 hover:border-[#C5A059]/45 transition-colors rounded-[2px] flex flex-col md:flex-row items-stretch shadow-[0_24px_60px_rgba(0,0,0,0.85)] overflow-hidden">
-              <div className="hidden md:block w-1 self-stretch bg-gradient-to-b from-[#E3CDA4] via-[#C5A059] to-[#7a6030]" />
-
-              <div className="flex-1 flex items-center gap-3.5 px-5 md:px-7 py-4 md:py-5">
+              <div className="flex-1 flex items-center gap-3.5 px-5 md:px-6 py-3.5">
                 <Search className="w-4 h-4 text-[#C5A059] shrink-0" />
                 <input
                   type="text"
@@ -394,25 +514,31 @@ export default function CorporateEliteTerminal() {
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && scrollToDirectory()}
                   placeholder="Search counsel by name, firm, city, practice area or Record ID..."
-                  className="w-full bg-transparent border-none text-sm text-white placeholder:text-white/35 focus:outline-none tracking-wide font-light"
+                  className="w-full bg-transparent border-none text-xs sm:text-sm text-white placeholder:text-white/35 focus:outline-none tracking-wide font-light"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery("")}
                     aria-label="Clear search"
-                    className="p-1 text-white/40 hover:text-white transition-colors"
+                    className="p-1 text-white/40 hover:text-white transition-colors cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
                 )}
               </div>
 
+              <div className="hidden lg:flex items-center gap-2 px-5 border-l border-white/[0.07] text-[10.5px] uppercase tracking-[0.18em] text-white/50">
+                <Globe className="w-3.5 h-3.5 text-[#C5A059]/80" />
+                <span>Scope:</span>
+                <strong className="text-[#E3CDA4] font-semibold">{selectedCountry}</strong>
+              </div>
+
               <div className="border-t md:border-t-0 md:border-l border-white/[0.08] flex items-stretch">
                 <button
                   type="button"
                   onClick={scrollToDirectory}
-                  className="w-full md:w-auto px-8 py-4 md:py-0 bg-[#C5A059]/12 hover:bg-[#C5A059] text-[#E3CDA4] hover:text-[#050505] text-[11px] font-bold uppercase tracking-[0.22em] transition-all duration-300 whitespace-nowrap flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full md:w-auto px-7 py-3.5 bg-[#C5A059]/14 hover:bg-[#C5A059] text-[#E3CDA4] hover:text-[#050505] text-[10.5px] font-bold uppercase tracking-[0.22em] transition-all duration-300 whitespace-nowrap flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <span>Search Index</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -990,9 +1116,19 @@ function CounselDirectoryCard({
           {lawyer.name}
         </h3>
 
-        <span className="text-[11px] uppercase tracking-[0.12em] text-[#E3CDA4]/85 font-medium truncate max-w-full mb-0.5">
-          {lawyer.firmName}
-        </span>
+        <div className="flex items-center justify-center gap-1.5 max-w-full mb-0.5">
+          {lawyer.logoUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={lawyer.logoUrl}
+              alt={lawyer.firmName}
+              className="w-4 h-4 object-contain shrink-0 rounded-[1px]"
+            />
+          )}
+          <span className="text-[11px] uppercase tracking-[0.12em] text-[#E3CDA4]/85 font-medium truncate">
+            {lawyer.firmName}
+          </span>
+        </div>
         <span className="text-[10px] uppercase tracking-[0.12em] text-white/45 truncate max-w-full">
           {lawyer.type}
         </span>

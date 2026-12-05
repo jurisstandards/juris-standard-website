@@ -189,7 +189,7 @@ const getCityOptions = (country: string): string[] => {
 
 
 export function EditorialProfile() {
-  const { profileData, updateProfileData, setStage, selectedTrack } = useSubmissionStore();
+  const { profileData, updateProfileData, setStage, selectedTrack, uploadedFiles } = useSubmissionStore();
   const [activeSection, setActiveSection] = useState<SectionKey>('identity');
   const [completedSections, setCompletedSections] = useState<SectionKey[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -272,10 +272,10 @@ export function EditorialProfile() {
         return true; // entirely optional
       
       case 'documents':
-        if (selectedTrack === 'law_firm_excellence') {
-          return !!(profileData.documents.photoUploaded);
+        if (selectedTrack === 'law_firm_excellence' || selectedTrack === 'legal_innovation') {
+          return !!((uploadedFiles?.logo) || (uploadedFiles?.photo));
         }
-        return !!(profileData.documents.photoUploaded && profileData.documents.cvUploaded);
+        return !!(uploadedFiles?.photo && uploadedFiles?.cv);
 
         
       default:
@@ -510,14 +510,39 @@ export function EditorialProfile() {
         );
 
       case 'documents':
-        if (selectedTrack === 'law_firm_excellence') {
+        if (selectedTrack === 'law_firm_excellence' || selectedTrack === 'legal_innovation') {
+          const isFirm = selectedTrack === 'law_firm_excellence';
           return (
             <div className="space-y-6">
-              <p className="text-white/40 text-xs font-light mb-4">Upload supporting documentation for your firm's submission.</p>
+              <p className="text-white/40 text-xs font-light mb-4">
+                Upload your official {isFirm ? "firm" : "organisation"} logo, optional leadership photograph, and supporting documentation.
+              </p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <FileUpload label="Firm Logo / Photograph" docKey="photo" onUpload={(ok) => updateProfileData('documents', { photoUploaded: ok })} uploaded={profileData.documents.photoUploaded} required />
-                <FileUpload label="Representative Work" docKey="work" onUpload={(ok) => updateProfileData('documents', { workUploaded: ok })} uploaded={profileData.documents.workUploaded} />
-                <FileUpload label="Supporting Documents" docKey="supp" onUpload={(ok) => updateProfileData('documents', { suppUploaded: ok })} uploaded={profileData.documents.suppUploaded} />
+                <FileUpload
+                  label={isFirm ? "Official Firm Logo" : "Official Organisation Logo"}
+                  docKey="logo"
+                  onUpload={(ok) => updateProfileData('documents', { logoUploaded: ok })}
+                  uploaded={profileData.documents.logoUploaded}
+                  required
+                />
+                <FileUpload
+                  label={isFirm ? "Firm / Leadership Photograph" : "Founder / Product Photograph"}
+                  docKey="photo"
+                  onUpload={(ok) => updateProfileData('documents', { photoUploaded: ok })}
+                  uploaded={profileData.documents.photoUploaded}
+                />
+                <FileUpload
+                  label="Representative Work"
+                  docKey="work"
+                  onUpload={(ok) => updateProfileData('documents', { workUploaded: ok })}
+                  uploaded={profileData.documents.workUploaded}
+                />
+                <FileUpload
+                  label="Supporting Documents"
+                  docKey="supp"
+                  onUpload={(ok) => updateProfileData('documents', { suppUploaded: ok })}
+                  uploaded={profileData.documents.suppUploaded}
+                />
               </div>
               <ContinueButton onClick={() => handleContinue('documents', 'review')} text="Review Editorial Submission" />
             </div>
@@ -526,12 +551,44 @@ export function EditorialProfile() {
 
         return (
           <div className="space-y-6">
-            <p className="text-white/40 text-xs font-light mb-4">Upload supporting documentation for your submission.</p>
+            <p className="text-white/40 text-xs font-light mb-4">
+              Upload your portrait photograph, optional firm/chamber logo, and supporting documentation.
+            </p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <FileUpload label="Professional Photograph" docKey="photo" onUpload={(ok) => updateProfileData('documents', { photoUploaded: ok })} uploaded={profileData.documents.photoUploaded} required />
-              <FileUpload label="Curriculum Vitae" docKey="cv" onUpload={(ok) => updateProfileData('documents', { cvUploaded: ok })} uploaded={profileData.documents.cvUploaded} required />
-              <FileUpload label="Representative Work" docKey="work" onUpload={(ok) => updateProfileData('documents', { workUploaded: ok })} uploaded={profileData.documents.workUploaded} />
-              <FileUpload label="Supporting Documents" docKey="supp" onUpload={(ok) => updateProfileData('documents', { suppUploaded: ok })} uploaded={profileData.documents.suppUploaded} />
+              <FileUpload
+                label="Professional Photograph"
+                docKey="photo"
+                onUpload={(ok) => updateProfileData('documents', { photoUploaded: ok })}
+                uploaded={profileData.documents.photoUploaded}
+                required
+              />
+              <FileUpload
+                label="Firm / Chamber Logo"
+                docKey="logo"
+                onUpload={(ok) => updateProfileData('documents', { logoUploaded: ok })}
+                uploaded={profileData.documents.logoUploaded}
+              />
+              <FileUpload
+                label="Curriculum Vitae"
+                docKey="cv"
+                onUpload={(ok) => updateProfileData('documents', { cvUploaded: ok })}
+                uploaded={profileData.documents.cvUploaded}
+                required
+              />
+              <FileUpload
+                label="Representative Work"
+                docKey="work"
+                onUpload={(ok) => updateProfileData('documents', { workUploaded: ok })}
+                uploaded={profileData.documents.workUploaded}
+              />
+              <div className="md:col-span-2">
+                <FileUpload
+                  label="Supporting Documents"
+                  docKey="supp"
+                  onUpload={(ok) => updateProfileData('documents', { suppUploaded: ok })}
+                  uploaded={profileData.documents.suppUploaded}
+                />
+              </div>
             </div>
             <ContinueButton onClick={() => handleContinue('documents', 'review')} text="Review Editorial Submission" />
           </div>
@@ -839,6 +896,7 @@ function TextArea({ label, value, onChange, required }: { label: string, value: 
 
 const DOC_ACCEPT: Record<string, string> = {
   photo: "image/jpeg,image/png,image/webp",
+  logo: "image/png,image/jpeg,image/webp,image/svg+xml",
   cv: "application/pdf,.doc,.docx",
   work: "application/pdf,.doc,.docx,image/jpeg,image/png,image/webp",
   supp: "application/pdf,.doc,.docx,image/jpeg,image/png,image/webp",
@@ -849,14 +907,48 @@ function formatSize(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function buildCompactPreview(file: File): Promise<string | undefined> {
+  return new Promise((resolve) => {
+    if (!file.type.startsWith("image/")) return resolve(undefined);
+    const reader = new FileReader();
+    reader.onerror = () => resolve(undefined);
+    reader.onload = () => {
+      if (file.type === "image/svg+xml") {
+        return resolve(typeof reader.result === "string" ? reader.result : undefined);
+      }
+      const img = new Image();
+      img.onerror = () => resolve(undefined);
+      img.onload = () => {
+        try {
+          const maxDim = 240;
+          const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return resolve(undefined);
+          ctx.drawImage(img, 0, 0, w, h);
+          const outType = file.type === "image/png" ? "image/png" : "image/webp";
+          resolve(canvas.toDataURL(outType, 0.82));
+        } catch {
+          resolve(undefined);
+        }
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 function FileUpload({ label, docKey, onUpload, uploaded, required }: { label: string, docKey: string, onUpload: (ok: boolean) => void, uploaded: boolean, required?: boolean }) {
   const { uploadedFiles, setUploadedFile } = useSubmissionStore();
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const stored = (uploadedFiles ?? {})[docKey];
-  // If a file path is not stored (old session), do not trust the "uploaded" flag
-  const isUploaded = uploaded && !!stored;
+  const isUploaded = Boolean(stored?.path) && (uploaded || Boolean(stored));
 
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
@@ -866,17 +958,22 @@ function FileUpload({ label, docKey, onUpload, uploaded, required }: { label: st
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error("Your session expired. Please log in again.");
-      const fd = new FormData();
-      fd.append("file", file);
-      fd.append("kind", docKey);
-      const res = await fetch("/api/upload", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${session.access_token}` },
-        body: fd,
-      });
+      const [previewUrl, res] = await Promise.all([
+        buildCompactPreview(file),
+        (async () => {
+          const fd = new FormData();
+          fd.append("file", file);
+          fd.append("kind", docKey);
+          return fetch("/api/upload", {
+            method: "POST",
+            headers: { Authorization: `Bearer ${session.access_token}` },
+            body: fd,
+          });
+        })(),
+      ]);
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || "Upload failed. Please try again.");
-      setUploadedFile(docKey, json.file);
+      setUploadedFile(docKey, { ...json.file, previewUrl });
       onUpload(true);
     } catch (e: any) {
       setErr(e?.message || "Upload failed.");
@@ -906,7 +1003,7 @@ function FileUpload({ label, docKey, onUpload, uploaded, required }: { label: st
         onClick={() => !busy && inputRef.current?.click()}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => { e.preventDefault(); if (!busy) handleFile(e.dataTransfer.files?.[0]); }}
-        className={`mt-1 border border-dashed rounded-lg p-5 flex flex-col items-center justify-center cursor-pointer transition-all duration-300 text-center ${
+        className={`mt-1 border border-dashed rounded-lg p-5 flex flex-col items-center justify-center cursor-pointer transition-all duration-300 text-center min-h-[155px] ${
           isUploaded
             ? 'border-gold-500/40 bg-gold-500/5 hover:bg-gold-500/10'
             : 'border-white/10 bg-[#111]/40 hover:border-white/30 hover:bg-[#111]/80'
@@ -915,11 +1012,22 @@ function FileUpload({ label, docKey, onUpload, uploaded, required }: { label: st
         {busy ? (
           <>
             <div className="w-6 h-6 border-2 border-gold-400 border-t-transparent rounded-full animate-spin mb-3" />
-            <span className="text-white/60 text-sm">Uploading...</span>
+            <span className="text-white/60 text-sm">Uploading securely...</span>
           </>
         ) : isUploaded ? (
           <>
-            <CheckCircle2 className="w-6 h-6 text-gold-400 mb-3" />
+            {stored.previewUrl ? (
+              <div className={`mb-3 rounded-md overflow-hidden border border-gold-500/35 bg-[#080808] flex items-center justify-center shadow-lg ${docKey === "logo" ? "w-28 h-16 p-2" : "w-20 h-24"}`}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={stored.previewUrl}
+                  alt={stored.name}
+                  className={docKey === "logo" ? "max-w-full max-h-full object-contain" : "w-full h-full object-cover"}
+                />
+              </div>
+            ) : (
+              <CheckCircle2 className="w-6 h-6 text-gold-400 mb-3" />
+            )}
             <span className="text-white text-sm font-medium break-all max-w-full">{stored.name}</span>
             <span className="text-white/40 text-[0.65rem] mt-1">{formatSize(stored.size)} · Uploaded securely</span>
             <div className="flex items-center gap-4 mt-3">
@@ -930,9 +1038,13 @@ function FileUpload({ label, docKey, onUpload, uploaded, required }: { label: st
         ) : (
           <>
             <UploadCloud className="w-6 h-6 text-white/30 mb-3" />
-            <span className="text-white/50 text-sm">Click or drag a file to upload</span>
-            <span className="text-white/30 text-[0.6rem] mt-1">
-              {docKey === "photo" ? "JPG, PNG or WEBP" : "PDF, DOC, DOCX or image"} · max 10 MB
+            <span className="text-white/60 text-sm">Click or drag a file to upload</span>
+            <span className="text-white/35 text-[0.6rem] mt-1">
+              {docKey === "photo"
+                ? "Portrait JPG, PNG or WEBP · max 10 MB"
+                : docKey === "logo"
+                ? "Transparent PNG, SVG, WEBP or JPG · max 10 MB"
+                : "PDF, DOC, DOCX or image · max 10 MB"}
             </span>
           </>
         )}

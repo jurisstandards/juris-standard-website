@@ -2,39 +2,37 @@ import Link from "next/link";
 
 const footerLinks = {
   "The Index": [
-    { name: "Corporate Elite", href: "/juris-index" },
-    { name: "Litigation Masters", href: "/juris-index" },
-    { name: "Arbitration Leaders", href: "/juris-index" },
-    { name: "Law Firm Rankings", href: "/juris-index" },
-    { name: "GC Power List", href: "/juris-index" },
-    { name: "Global Influencers", href: "/juris-index" },
+    { name: "Law Firm Excellence", href: "/juris-index/law-firms" },
+    { name: "Corporate Elite", href: "/juris-index/professionals/corporate-elite" },
+    { name: "Litigation Masters", href: "/juris-index/professionals/litigation-masters" },
+    { name: "Women Leaders", href: "/juris-index/professionals/women-leaders" },
+    { name: "Future Leaders", href: "/juris-index/professionals/future-leaders" },
+    { name: "Legal Innovators", href: "/juris-index/legal-innovation" },
+  ],
+  "Insights & Editorial": [
+    { name: "Editor's Selection", href: "/insights" },
+    { name: "Articles", href: "/insights#publication-library" },
+    { name: "Thought Leadership", href: "/insights#publication-library" },
+    { name: "Commentary", href: "/insights#publication-library" },
+    { name: "Publication Library", href: "/insights#publication-library" },
   ],
   Intelligence: [
     { name: "Market Reports", href: "/intelligence" },
     { name: "Trends & Analysis", href: "/intelligence" },
     { name: "Deal Intelligence", href: "/intelligence" },
-    { name: "Practice Insights", href: "/intelligence" },
     { name: "Jurisdiction Reports", href: "/intelligence" },
   ],
   Network: [
-    { name: "Find Lawyers", href: "/network" },
-    { name: "Find Firms", href: "/network" },
-    { name: "Find GCs", href: "/network" },
-    { name: "Connect", href: "/network" },
-    { name: "Membership", href: "/membership" },
+    { name: "Global Legal Network", href: "/network" },
+    { name: "Private Membership", href: "/membership" },
+    { name: "Enter the Index", href: "/enter-the-index" },
+    { name: "Request Access", href: "/request-access" },
   ],
-  Company: [
-    { name: "About Us", href: "/about" },
+  Institution: [
+    { name: "About Juris Standard", href: "/about" },
     { name: "Methodology", href: "/methodology" },
-    { name: "Careers", href: "#" },
-    { name: "Contact", href: "/request-access" },
-    { name: "Media", href: "#" },
-  ],
-  Legal: [
-    { name: "Privacy Policy", href: "#" },
-    { name: "Terms of Use", href: "#" },
-    { name: "Ethics Policy", href: "#" },
-    { name: "Cookie Policy", href: "#" },
+    { name: "Awards & Recognition", href: "/awards" },
+    { name: "Insights & Editorial", href: "/insights" },
   ],
 };
 
@@ -46,15 +44,17 @@ export function Footer() {
           <div className="lg:col-span-1">
             <Link href="/" className="flex items-start group mb-6">
               <div className="h-[52px] w-auto relative flex-shrink-0 transition-all duration-300 group-hover:opacity-90">
-                <img 
-                  src="/logo/logo-horizontal-stacked.png" 
-                  alt="Juris Standard" 
+                <img
+                  src="/logo/logo-horizontal-stacked.png"
+                  alt="Juris Standard"
                   className="h-full w-auto object-contain brightness-90 group-hover:brightness-100 transition-all"
                 />
               </div>
             </Link>
-            <p className="text-white/40 text-xs leading-relaxed max-w-xs">
-              Defining Excellence<br />in the Legal Profession.
+            <p className="text-white/45 text-xs leading-relaxed max-w-xs">
+              Excellence is Measured.
+              <br />
+              Legacy is Earned.
             </p>
           </div>
 
@@ -81,11 +81,19 @@ export function Footer() {
 
         <div className="border-t border-white/5 pt-8 flex flex-col md:flex-row items-center justify-between text-white/30 text-[0.65rem] uppercase tracking-widest">
           <p>&copy; {new Date().getFullYear()} Juris Standard. All rights reserved.</p>
-          <p className="mt-4 md:mt-0 tracking-[0.2em]">Built for the Legal Elite.</p>
+          <p className="mt-4 md:mt-0 tracking-[0.2em]">
+            The Global Standard for Legal Excellence.
+          </p>
           <div className="flex items-center space-x-6 mt-4 md:mt-0">
-            <a href="#" className="hover:text-gold-400 transition-colors">LinkedIn</a>
-            <a href="#" className="hover:text-gold-400 transition-colors">X</a>
-            <a href="#" className="hover:text-gold-400 transition-colors">YouTube</a>
+            <Link href="/about" className="hover:text-gold-400 transition-colors">
+              About
+            </Link>
+            <Link href="/methodology" className="hover:text-gold-400 transition-colors">
+              Methodology
+            </Link>
+            <Link href="/insights" className="hover:text-gold-400 transition-colors">
+              Insights
+            </Link>
           </div>
         </div>
       </div>

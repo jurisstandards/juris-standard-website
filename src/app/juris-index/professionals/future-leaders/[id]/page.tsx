@@ -101,11 +101,21 @@ export default function FutureLeadersProfilePage() {
             
             {/* Left Column: Photo Frame */}
             <div className="w-[180px] md:w-[220px] shrink-0">
-              <div className="aspect-[3/4] bg-[#050505] border border-white/[0.05] relative overflow-hidden group p-1.5 shadow-[0_20px_40px_rgba(0,0,0,0.8)]">
-                 <div className="w-full h-full bg-[#0a0a0a] flex items-center justify-center relative">
-                    {/* Noise overlay */}
-                    <div className="absolute inset-0 opacity-[0.2] bg-[url('https://www.transparenttextures.com/patterns/stardust.png')] mix-blend-overlay" />
-                    <User className="w-12 h-12 text-white/10 group-hover:scale-105 transition-transform duration-700" strokeWidth={1} />
+              <div className="aspect-[3/4] bg-[#050505] border border-[#CBAA69]/25 relative overflow-hidden group p-1.5 shadow-[0_20px_40px_rgba(0,0,0,0.8)]">
+                 <div className="w-full h-full bg-[#0a0a0a] flex items-center justify-center relative overflow-hidden">
+                    {(record.firmInfo?.photo_url || record.photo_url) ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={record.firmInfo?.photo_url || record.photo_url}
+                        alt={record.name}
+                        className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-700"
+                      />
+                    ) : (
+                      <>
+                        <div className="absolute inset-0 opacity-[0.2] bg-[url('https://www.transparenttextures.com/patterns/stardust.png')] mix-blend-overlay" />
+                        <User className="w-12 h-12 text-white/10 group-hover:scale-105 transition-transform duration-700" strokeWidth={1} />
+                      </>
+                    )}
                  </div>
               </div>
             </div>
@@ -123,9 +133,21 @@ export default function FutureLeadersProfilePage() {
                 {record.name}
               </h1>
               
-              <h2 className="text-[0.7rem] md:text-sm text-[#CBAA69] font-light tracking-[0.2em] uppercase mb-6">
-                {record.firmInfo?.designation || record.type || 'Partner'} <span className="mx-3 text-white/20">|</span> {record.firmInfo?.firm_name || record.name}
-              </h2>
+              <div className="flex flex-wrap items-center gap-3 mb-6">
+                {record.firmInfo?.logo_url && (
+                  <div className="h-8 px-2.5 py-1 rounded-[2px] border border-[#CBAA69]/30 bg-[#080808] flex items-center justify-center shrink-0">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={record.firmInfo.logo_url}
+                      alt={record.firmInfo?.firm_name || "Firm Logo"}
+                      className="max-h-full max-w-[90px] object-contain"
+                    />
+                  </div>
+                )}
+                <h2 className="text-[0.7rem] md:text-sm text-[#CBAA69] font-light tracking-[0.2em] uppercase">
+                  {record.firmInfo?.designation || record.type || 'Partner'} <span className="mx-3 text-white/20">|</span> {record.firmInfo?.firm_name || record.name}
+                </h2>
+              </div>
 
               <div className="w-full h-px bg-gradient-to-r from-white/10 to-transparent mb-6" />
 

@@ -95,7 +95,12 @@ export async function PATCH(req: NextRequest) {
     if (jurisdiction !== undefined) updatePayload.jurisdiction = jurisdiction;
     if (practiceAreas !== undefined) updatePayload.practiceAreas = practiceAreas;
     if (whyThisRecord !== undefined) updatePayload.whyThisRecord = whyThisRecord;
-    if (firmInfo !== undefined) updatePayload.firmInfo = firmInfo;
+    if (firmInfo !== undefined) {
+      updatePayload.firmInfo = firmInfo;
+      if (typeof firmInfo === "object" && firmInfo !== null && "logo_url" in firmInfo) {
+        updatePayload.logoType = (firmInfo as any).logo_url ? "image" : "text";
+      }
+    }
 
     const { error } = await db.from("juris_records").update(updatePayload).eq("id", id);
     if (error) throw error;

@@ -139,8 +139,13 @@ export function ReviewSubmission() {
         contact_designation:
           profileData.identity.designation ||
           (selectedTrack === "law_firm_excellence" ? "Managing Partner" : ""),
-        // Complete dossier + uploaded files, so the admin can verify everything
-        documents: uploadedFiles ?? {},
+        // Clean documents metadata (strip client-only base64 previewUrl before saving to DB)
+        documents: Object.fromEntries(
+          Object.entries(uploadedFiles ?? {}).map(([k, v]) => {
+            const { previewUrl: _p, ...cleanFile } = v || ({} as any);
+            return [k, cleanFile];
+          })
+        ),
         submission_details: {
           track: selectedTrack,
           programme: selectedProgramme,
@@ -382,54 +387,92 @@ export function ReviewSubmission() {
   };
 
   const fileFor = (k: string) => (uploadedFiles ?? {})[k];
-  const documentItems =
-    selectedTrack === "law_firm_excellence"
-      ? [
-          {
-            label: "Firm Logo / Photograph",
-            uploaded: !!fileFor("photo"),
-            name: fileFor("photo")?.name,
-            required: true,
-          },
-          {
-            label: "Representative Work",
-            uploaded: !!fileFor("work"),
-            name: fileFor("work")?.name,
-            required: false,
-          },
-          {
-            label: "Supporting Documents",
-            uploaded: !!fileFor("supp"),
-            name: fileFor("supp")?.name,
-            required: false,
-          },
-        ]
-      : [
-          {
-            label: "Professional Photograph",
-            uploaded: !!fileFor("photo"),
-            name: fileFor("photo")?.name,
-            required: true,
-          },
-          {
-            label: "Curriculum Vitae",
-            uploaded: !!fileFor("cv"),
-            name: fileFor("cv")?.name,
-            required: true,
-          },
-          {
-            label: "Representative Work",
-            uploaded: !!fileFor("work"),
-            name: fileFor("work")?.name,
-            required: false,
-          },
-          {
-            label: "Supporting Documents",
-            uploaded: !!fileFor("supp"),
-            name: fileFor("supp")?.name,
-            required: false,
-          },
-        ];
+  const isFirmOrOrgTrack =
+    selectedTrack === "law_firm_excellence" ||
+    selectedTrack === "legal_innovation";
+  const documentItems = isFirmOrOrgTrack
+    ? [
+        {
+          label:
+            selectedTrack === "law_firm_excellence"
+              ? "Official Firm Logo"
+              : "Official Organisation Logo",
+          uploaded: !!fileFor("logo"),
+          name: fileFor("logo")?.name,
+          previewUrl: fileFor("logo")?.previewUrl,
+          isLogo: true,
+          required: true,
+        },
+        {
+          label:
+            selectedTrack === "law_firm_excellence"
+              ? "Firm / Leadership Photo"
+              : "Founder / Product Photo",
+          uploaded: !!fileFor("photo"),
+          name: fileFor("photo")?.name,
+          previewUrl: fileFor("photo")?.previewUrl,
+          isLogo: false,
+          required: false,
+        },
+        {
+          label: "Representative Work",
+          uploaded: !!fileFor("work"),
+          name: fileFor("work")?.name,
+          previewUrl: undefined,
+          isLogo: false,
+          required: false,
+        },
+        {
+          label: "Supporting Documents",
+          uploaded: !!fileFor("supp"),
+          name: fileFor("supp")?.name,
+          previewUrl: undefined,
+          isLogo: false,
+          required: false,
+        },
+      ]
+    : [
+        {
+          label: "Professional Photograph",
+          uploaded: !!fileFor("photo"),
+          name: fileFor("photo")?.name,
+          previewUrl: fileFor("photo")?.previewUrl,
+          isLogo: false,
+          required: true,
+        },
+        {
+          label: "Firm / Chamber Logo",
+          uploaded: !!fileFor("logo"),
+          name: fileFor("logo")?.name,
+          previewUrl: fileFor("logo")?.previewUrl,
+          isLogo: true,
+          required: false,
+        },
+        {
+          label: "Curriculum Vitae",
+          uploaded: !!fileFor("cv"),
+          name: fileFor("cv")?.name,
+          previewUrl: undefined,
+          isLogo: false,
+          required: true,
+        },
+        {
+          label: "Representative Work",
+          uploaded: !!fileFor("work"),
+          name: fileFor("work")?.name,
+          previewUrl: undefined,
+          isLogo: false,
+          required: false,
+        },
+        {
+          label: "Supporting Documents",
+          uploaded: !!fileFor("supp"),
+          name: fileFor("supp")?.name,
+          previewUrl: undefined,
+          isLogo: false,
+          required: false,
+        },
+      ];
 
   const identityRows = getIdentityRows(selectedTrack);
   const practiceRows = getPracticeRows(selectedTrack);
@@ -740,7 +783,20 @@ export function ReviewSubmission() {
                       : "bg-white/[0.02] border-white/[0.07]"
                   )}
                 >
-                  {doc.uploaded ? (
+                  {doc.uploaded && doc.previewUrl ? (
+                    <div className="w-9 h-9 rounded border border-gold-500/35 bg-[#050505] overflow-hidden flex items-center justify-center flex-shrink-0 p-0.5">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={doc.previewUrl}
+                        alt={doc.label}
+                        className={
+                          doc.isLogo
+                            ? "max-w-full max-h-full object-contain"
+                            : "w-full h-full object-cover"
+                        }
+                      />
+                    </div>
+                  ) : doc.uploaded ? (
                     <CheckCircle2 className="w-4 h-4 text-gold-400 flex-shrink-0" />
                   ) : (
                     <Clock className="w-4 h-4 text-neutral-500 flex-shrink-0" />
@@ -830,7 +886,9 @@ export function ReviewSubmission() {
                 },
                 {
                   label: "Primary Documentation Vault",
-                  done: !!fileFor("photo"),
+                  done: isFirmOrOrgTrack
+                    ? !!(fileFor("logo") || fileFor("photo"))
+                    : !!(fileFor("photo") && fileFor("cv")),
                 },
               ].map((item, i) => (
                 <div

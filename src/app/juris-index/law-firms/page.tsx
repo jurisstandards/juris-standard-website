@@ -29,6 +29,8 @@ interface FirmRecord {
   practiceAreas: string[];
   firmSize: string;
   recognitionId: string;
+  logoUrl?: string;
+  photoUrl?: string;
 }
 
 const TIER_META = [
@@ -153,6 +155,8 @@ export default function LawFirmExcellenceTerminal() {
           practiceAreas: Array.isArray(f.practiceAreas) ? f.practiceAreas : [],
           firmSize: f.firmInfo?.size || "",
           recognitionId: f.recognitionId || "",
+          logoUrl: f.firmInfo?.logo_url || f.firmInfo?.photo_url || "",
+          photoUrl: f.firmInfo?.photo_url || "",
         }));
 
         if (active) setAllFirms(mapped);
@@ -1117,13 +1121,22 @@ function FirmDirectoryCard({
         )}
       </div>
 
-      {/* Firm Name — Centered Showcase */}
+      {/* Firm Logo & Name — Centered Showcase */}
       <div className="flex-1 flex flex-col justify-center items-center text-center px-5 py-4 relative z-10">
-        {firm.logoType === "icon_text" && (
+        {firm.logoUrl ? (
+          <div className="w-32 h-14 px-3 py-2 mb-3 rounded-[2px] border border-[#C5A059]/25 group-hover/card:border-[#C5A059]/60 bg-[#050505]/90 flex items-center justify-center shrink-0 shadow-[0_6px_18px_rgba(0,0,0,0.65)] transition-colors">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={firm.logoUrl}
+              alt={firm.originalName}
+              className="max-w-full max-h-full object-contain"
+            />
+          </div>
+        ) : firm.logoType === "icon_text" ? (
           <div className="w-7 h-7 border border-[#C5A059]/35 rounded-full flex items-center justify-center mb-3 shrink-0 group-hover/card:border-[#C5A059]/70 transition-colors">
             <Globe className="w-3.5 h-3.5 text-[#C5A059]/80 stroke-[1.3]" />
           </div>
-        )}
+        ) : null}
         <h3
           className={`font-serif text-[1.08rem] leading-[1.45] whitespace-pre-line tracking-[0.07em] uppercase transition-colors duration-200 ${
             firm.logoType === "colored_text"

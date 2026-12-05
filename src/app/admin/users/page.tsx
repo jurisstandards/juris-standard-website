@@ -3,7 +3,7 @@
 export const dynamic = "force-dynamic";
 
 import { useState, useEffect, useCallback } from "react";
-import { User, Calendar, Shield, RefreshCw, Search, Loader2, Users, Check } from "lucide-react";
+import { User, Calendar, Shield, RefreshCw, Search, Loader2, Users, Check, Feather } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { authFetch } from "@/lib/authFetch";
 
@@ -13,6 +13,20 @@ interface Profile {
   role: string;
   created_at: string;
 }
+
+const ROLE_OPTIONS = [
+  { value: "admin", label: "Administrator" },
+  { value: "editor", label: "Authorised Editor" },
+  { value: "contributor", label: "Contributor" },
+  { value: "user", label: "Member" },
+] as const;
+
+const roleBadgeStyle: Record<string, string> = {
+  admin: "bg-[#C5A059]/18 text-[#E3CDA4] border border-[#C5A059]/45",
+  editor: "bg-emerald-500/15 text-emerald-300 border border-emerald-500/35",
+  contributor: "bg-sky-500/15 text-sky-300 border border-sky-500/35",
+  user: "bg-white/[0.05] text-white/60 border border-white/15",
+};
 
 export default function AdminUsersPage() {
   const [users, setUsers] = useState<Profile[]>([]);
@@ -40,9 +54,11 @@ export default function AdminUsersPage() {
     fetchUsers();
   }, [fetchUsers]);
 
-  const toggleRole = async (u: Profile) => {
-    const nextRole = u.role === "admin" ? "user" : "admin";
-    if (!confirm(`Change role for ${u.email} to "${nextRole}"?`)) return;
+  const changeRole = async (u: Profile, nextRole: string) => {
+    if (nextRole === (u.role || "user")) return;
+    const roleLabel =
+      ROLE_OPTIONS.find((r) => r.value === nextRole)?.label || nextRole;
+    if (!confirm(`Assign role "${roleLabel}" to ${u.email}?`)) return;
     setUpdatingId(u.id);
     try {
       const res = await authFetch("/api/admin/users", {
@@ -51,8 +67,10 @@ export default function AdminUsersPage() {
         body: JSON.stringify({ id: u.id, role: nextRole }),
       });
       if (res.ok) {
-        setUsers((prev) => prev.map((x) => (x.id === u.id ? { ...x, role: nextRole } : x)));
-        showToast(`${u.email} is now ${nextRole}.`);
+        setUsers((prev) =>
+          prev.map((x) => (x.id === u.id ? { ...x, role: nextRole } : x))
+        );
+        showToast(`${u.email} updated to ${roleLabel}.`);
       } else {
         showToast("Failed to update role.");
       }
@@ -67,7 +85,8 @@ export default function AdminUsersPage() {
   );
 
   const admins = users.filter((u) => u.role === "admin").length;
-  const regular = users.length - admins;
+  const editors = users.filter((u) => u.role === "editor").length;
+  const contributors = users.filter((u) => u.role === "contributor").length;
 
   return (
     <div className="p-6 md:p-8 lg:p-10 max-w-[1400px] mx-auto">
@@ -79,16 +98,17 @@ export default function AdminUsersPage() {
       )}
 
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8 pb-6 border-b border-white/[0.08]">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6 pb-6 border-b border-white/[0.08]">
         <div>
           <span className="text-[10px] uppercase tracking-[0.28em] text-[#C5A059] font-semibold block mb-1.5">
-            Access &amp; Permissions
+            Access &amp; Editorial Permissions
           </span>
           <h1 className="text-2xl md:text-3xl font-serif text-white tracking-wide">
-            Members &amp; Administrators
+            Members, Editors &amp; Administrators
           </h1>
           <p className="text-xs text-white/50 mt-1 font-light">
-            {users.length} registered accounts · {admins} administrators · {regular} members
+            {users.length} accounts &middot; {admins} administrators &middot;{" "}
+            {editors} authorised editors &middot; {contributors} contributors
           </p>
         </div>
 
@@ -100,6 +120,37 @@ export default function AdminUsersPage() {
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
           <span>Refresh</span>
         </button>
+      </div>
+
+      {/* Role Governance Guide */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+        <div className="p-4 rounded-[3px] bg-[#0a0a09] border border-white/[0.08]">
+          <p className="text-[10.5px] uppercase tracking-[0.2em] text-[#E3CDA4] font-semibold mb-1">
+            Administrator
+          </p>
+          <p className="text-xs text-white/55 font-light leading-relaxed">
+            Complete institutional &amp; editorial authority, user permissions,
+            settings and backups.
+          </p>
+        </div>
+        <div className="p-4 rounded-[3px] bg-[#0a0a09] border border-white/[0.08]">
+          <p className="text-[10.5px] uppercase tracking-[0.2em] text-emerald-300 font-semibold mb-1">
+            Authorised Editor
+          </p>
+          <p className="text-xs text-white/55 font-light leading-relaxed">
+            Create and edit drafts, review submissions, approve, schedule and
+            publish on Insights &amp; Editorial.
+          </p>
+        </div>
+        <div className="p-4 rounded-[3px] bg-[#0a0a09] border border-white/[0.08]">
+          <p className="text-[10.5px] uppercase tracking-[0.2em] text-sky-300 font-semibold mb-1">
+            Contributor
+          </p>
+          <p className="text-xs text-white/55 font-light leading-relaxed">
+            Submit drafts for editorial review and track status. No direct
+            publishing authority.
+          </p>
+        </div>
       </div>
 
       {/* Search */}
@@ -126,9 +177,9 @@ export default function AdminUsersPage() {
         </div>
       ) : (
         <div className="bg-[#0a0a0a] border border-white/10 rounded-[3px] overflow-x-auto">
-          <div className="min-w-[680px]">
-            <div className="grid grid-cols-[1fr_140px_160px_140px] gap-4 px-5 py-3.5 border-b border-white/[0.08] bg-[#0d0d0d]">
-              {["Account", "Current Role", "Joined", "Role Control"].map((h) => (
+          <div className="min-w-[720px]">
+            <div className="grid grid-cols-[1fr_165px_150px_190px] gap-4 px-5 py-3.5 border-b border-white/[0.08] bg-[#0d0d0d]">
+              {["Account", "Current Role", "Joined", "Assign Permission"].map((h) => (
                 <div
                   key={h}
                   className="text-[10px] uppercase tracking-[0.18em] text-[#C5A059]/85 font-semibold"
@@ -138,70 +189,82 @@ export default function AdminUsersPage() {
               ))}
             </div>
             <div className="divide-y divide-white/[0.06]">
-              {filtered.map((user) => (
-                <div
-                  key={user.id}
-                  className="grid grid-cols-[1fr_140px_160px_140px] gap-4 items-center px-5 py-4 hover:bg-white/[0.02] transition-colors"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
-                        user.role === "admin"
-                          ? "bg-[#C5A059]/15 border border-[#C5A059]/45"
-                          : "bg-white/[0.05] border border-white/15"
+              {filtered.map((user) => {
+                const currentRole = user.role || "user";
+                const roleLabel =
+                  ROLE_OPTIONS.find((r) => r.value === currentRole)?.label ||
+                  currentRole;
+
+                return (
+                  <div
+                    key={user.id}
+                    className="grid grid-cols-[1fr_165px_150px_190px] gap-4 items-center px-5 py-4 hover:bg-white/[0.02] transition-colors"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
+                          currentRole === "admin"
+                            ? "bg-[#C5A059]/15 border border-[#C5A059]/45"
+                            : currentRole === "editor"
+                            ? "bg-emerald-500/15 border border-emerald-500/35"
+                            : "bg-white/[0.05] border border-white/15"
+                        }`}
+                      >
+                        {currentRole === "admin" ? (
+                          <Shield className="w-3.5 h-3.5 text-[#E3CDA4]" />
+                        ) : currentRole === "editor" || currentRole === "contributor" ? (
+                          <Feather className="w-3.5 h-3.5 text-emerald-300" />
+                        ) : (
+                          <User className="w-3.5 h-3.5 text-white/55" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs text-white font-medium truncate">
+                          {user.email}
+                        </p>
+                        <p className="text-[10px] font-mono text-white/35 mt-0.5 truncate">
+                          {user.id}
+                        </p>
+                      </div>
+                    </div>
+
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] text-[10px] uppercase tracking-widest w-fit ${
+                        roleBadgeStyle[currentRole] || roleBadgeStyle.user
                       }`}
                     >
-                      {user.role === "admin" ? (
-                        <Shield className="w-3.5 h-3.5 text-[#E3CDA4]" />
-                      ) : (
-                        <User className="w-3.5 h-3.5 text-white/55" />
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-xs text-white font-medium truncate">{user.email}</p>
-                      <p className="text-[10px] font-mono text-white/35 mt-0.5 truncate">
-                        {user.id}
-                      </p>
-                    </div>
-                  </div>
-
-                  <span
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] text-[10px] uppercase tracking-widest w-fit ${
-                      user.role === "admin"
-                        ? "bg-[#C5A059]/15 text-[#E3CDA4] border border-[#C5A059]/40"
-                        : "bg-white/[0.05] text-white/60 border border-white/15"
-                    }`}
-                  >
-                    {user.role || "member"}
-                  </span>
-
-                  <div className="flex items-center gap-2 text-white/55 text-xs">
-                    <Calendar className="w-3.5 h-3.5 text-[#C5A059]/60 shrink-0" />
-                    <span>
-                      {new Date(user.created_at).toLocaleDateString("en-GB", {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric",
-                      })}
+                      {roleLabel}
                     </span>
-                  </div>
 
-                  <div>
-                    <button
-                      type="button"
-                      disabled={updatingId === user.id}
-                      onClick={() => toggleRole(user)}
-                      className="px-3 py-1.5 border border-white/15 hover:border-[#C5A059]/55 text-[10px] uppercase tracking-[0.15em] text-white/75 hover:text-[#E3CDA4] rounded-[2px] transition-colors cursor-pointer"
-                    >
-                      {updatingId === user.id
-                        ? "Updating..."
-                        : user.role === "admin"
-                        ? "Set Member"
-                        : "Grant Admin"}
-                    </button>
+                    <div className="flex items-center gap-2 text-white/55 text-xs">
+                      <Calendar className="w-3.5 h-3.5 text-[#C5A059]/60 shrink-0" />
+                      <span>
+                        {new Date(user.created_at).toLocaleDateString("en-GB", {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
+                        })}
+                      </span>
+                    </div>
+
+                    <div>
+                      <select
+                        aria-label={`Assign role for ${user.email}`}
+                        disabled={updatingId === user.id}
+                        value={currentRole}
+                        onChange={(e) => changeRole(user, e.target.value)}
+                        className="w-full bg-[#070707] border border-white/15 hover:border-[#C5A059]/55 rounded-[2px] px-3 py-1.5 text-[11px] text-white/85 focus:outline-none cursor-pointer"
+                      >
+                        {ROLE_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>

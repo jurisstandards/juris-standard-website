@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { getServiceRoleClient } from "@/lib/supabase";
 
 const ADMIN_EMAILS = ["jurisstandard@gmail.com"];
+const ALLOWED_ROLES = ["admin", "editor", "contributor", "user"];
 
 async function verifyAdmin(req: NextRequest): Promise<boolean> {
   try {
@@ -37,8 +38,11 @@ export async function PATCH(req: NextRequest) {
     if (!isAdmin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { id, role } = await req.json();
-    if (!id || !["admin", "user"].includes(role)) {
-      return NextResponse.json({ error: "Valid user id and role required" }, { status: 400 });
+    if (!id || !ALLOWED_ROLES.includes(role)) {
+      return NextResponse.json(
+        { error: "Valid user id and role (admin, editor, contributor, user) required" },
+        { status: 400 }
+      );
     }
 
     const db = getServiceRoleClient();

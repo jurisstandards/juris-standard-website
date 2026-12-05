@@ -2,12 +2,14 @@
 
 export const dynamic = "force-dynamic";
 
-import { Suspense, useState, useEffect, useCallback, useMemo } from "react";
+import { Suspense, useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useSearchParams } from "next/navigation";
+import { supabase } from "@/lib/supabase";
 import { DIVISIONS, CATEGORIES, stripTM, tierForCategory } from "@/lib/adminConstants";
 import {
   Plus, Check, AlertCircle, Trash2, ExternalLink, ArrowRight,
   RefreshCw, Search, Loader2, FileText, Eye, EyeOff, Edit3, X, Save,
+  UploadCloud, Download, Image as ImageIcon, Building2, User,
 } from "lucide-react";
 
 interface JurisRecord {
@@ -35,6 +37,11 @@ interface JurisRecord {
     size?: string;
     description?: string;
     photo_url?: string;
+    logo_url?: string;
+    website?: string;
+    partners?: string;
+    lawyers?: string;
+    offices?: string;
   };
   recognitionHistory: { year: string; division: string; category: string }[];
   relatedRecords: { name: string; type: string; id: string }[];
@@ -62,8 +69,162 @@ const EMPTY_RECORD = {
     size: "",
     description: "",
     photo_url: "",
+    logo_url: "",
   },
 };
+
+async function downloadMediaUrl(url: string, filename: string) {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("fetch failed");
+    const blob = await res.blob();
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = blobUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 3000);
+  } catch {
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+}
+
+function PublicMediaUploadCard({
+  label,
+  slot,
+  value,
+  onChange,
+  onToast,
+}: {
+  label: string;
+  slot: "photo" | "logo";
+  value: string;
+  onChange: (url: string) => void;
+  onToast: (msg: string) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+
+  const handleUpload = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      onToast("Error: Image exceeds 10 MB limit.");
+      return;
+    }
+    setUploading(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error("Session expired. Please log in again.");
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("kind", `record_${slot}`);
+      fd.append("scope", "public");
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${session.access_token}` },
+        body: fd,
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Upload failed");
+      onChange(json.file.url);
+      onToast(`${slot === "logo" ? "Logo" : "Photograph"} uploaded!`);
+    } catch (e: any) {
+      onToast("Error: " + (e?.message || "Upload failed"));
+    } finally {
+      setUploading(false);
+      if (inputRef.current) inputRef.current.value = "";
+    }
+  };
+
+  return (
+    <div
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        if (!uploading) handleUpload(e.dataTransfer.files?.[0]);
+      }}
+      className="border border-white/15 bg-[#070707] rounded-[3px] p-3.5 flex flex-col gap-3"
+    >
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/svg+xml"
+        className="hidden"
+        onChange={(e) => handleUpload(e.target.files?.[0])}
+      />
+      <div className="flex items-center justify-between">
+        <span className="text-[10px] uppercase tracking-[0.2em] text-[#C5A059] font-semibold flex items-center gap-1.5">
+          <ImageIcon className="w-3.5 h-3.5" />
+          {label}
+        </span>
+        <span className="text-[9.5px] text-white/40">
+          {slot === "logo" ? "Transparent PNG / SVG / WEBP" : "3:4 or 1:1 Portrait"}
+        </span>
+      </div>
+
+      {uploading ? (
+        <div className="py-6 flex flex-col items-center justify-center gap-2">
+          <Loader2 className="w-5 h-5 text-[#C5A059] animate-spin" />
+          <span className="text-xs text-white/60">Uploading...</span>
+        </div>
+      ) : value ? (
+        <div className="flex items-center gap-3.5">
+          <a
+            href={value}
+            target="_blank"
+            rel="noreferrer"
+            className={`rounded-[2px] overflow-hidden border border-[#C5A059]/35 bg-black flex items-center justify-center shrink-0 ${
+              slot === "logo" ? "w-24 h-16 p-2" : "w-16 h-20"
+            }`}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={value}
+              alt={label}
+              className={slot === "logo" ? "max-w-full max-h-full object-contain" : "w-full h-full object-cover"}
+            />
+          </a>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => inputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#C5A059]/15 hover:bg-[#C5A059]/25 border border-[#C5A059]/45 text-[#E3CDA4] text-[10px] uppercase tracking-wider font-semibold rounded-[2px] cursor-pointer"
+            >
+              <UploadCloud className="w-3.5 h-3.5" />
+              <span>Replace</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => downloadMediaUrl(value, `${slot}-${Date.now()}.png`)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 border border-white/15 hover:border-white/35 text-white/75 hover:text-white text-[10px] uppercase tracking-wider rounded-[2px] cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Download</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onChange("")}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-red-500/30 hover:bg-red-500/10 text-red-300 text-[10px] uppercase tracking-wider rounded-[2px] cursor-pointer"
+            >
+              <X className="w-3 h-3" />
+              <span>Remove</span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div
+          onClick={() => inputRef.current?.click()}
+          className="py-4 px-3 border border-dashed border-white/15 hover:border-[#C5A059]/60 bg-black/40 hover:bg-[#C5A059]/[0.05] rounded-[2px] flex flex-col items-center justify-center text-center cursor-pointer transition-colors"
+        >
+          <UploadCloud className="w-4 h-4 text-[#C5A059] mb-1.5" />
+          <span className="text-xs text-white/75">Click or drag to upload {slot}</span>
+        </div>
+      )}
+    </div>
+  );
+}
 
 const fieldClass =
   "w-full bg-[#050505] border border-white/15 text-white text-xs px-3.5 py-2.5 focus:outline-none focus:border-[#C5A059]/60 placeholder:text-white/35 rounded-[2px] transition-colors";
@@ -170,7 +331,7 @@ function AdminRecordsInner() {
         .filter(Boolean),
       status: form.status,
       badge: `RECOGNISED · ${form.year}`,
-      logoType: "text",
+      logoType: form.firmInfo.logo_url ? "image" : "text",
       whyThisRecord: form.whyThisRecord,
       firmInfo: form.firmInfo,
       sort_order: null,
@@ -572,6 +733,32 @@ function AdminRecordsInner() {
                 }
               />
             </div>
+
+            <PublicMediaUploadCard
+              label="Public Portrait Photograph"
+              slot="photo"
+              value={form.firmInfo.photo_url || ""}
+              onChange={(url) =>
+                setForm((f) => ({
+                  ...f,
+                  firmInfo: { ...f.firmInfo, photo_url: url },
+                }))
+              }
+              onToast={showToast}
+            />
+
+            <PublicMediaUploadCard
+              label="Official Firm / Org Logo"
+              slot="logo"
+              value={form.firmInfo.logo_url || ""}
+              onChange={(url) =>
+                setForm((f) => ({
+                  ...f,
+                  firmInfo: { ...f.firmInfo, logo_url: url },
+                }))
+              }
+              onToast={showToast}
+            />
           </div>
 
           {error && (
@@ -754,6 +941,40 @@ function AdminRecordsInner() {
                   }
                 />
               </div>
+
+              <PublicMediaUploadCard
+                label="Public Portrait Photograph"
+                slot="photo"
+                value={editingRecord.firmInfo?.photo_url || ""}
+                onChange={(url) =>
+                  setEditingRecord((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          firmInfo: { ...(prev.firmInfo || {}), photo_url: url },
+                        }
+                      : null
+                  )
+                }
+                onToast={showToast}
+              />
+
+              <PublicMediaUploadCard
+                label="Official Firm / Org Logo"
+                slot="logo"
+                value={editingRecord.firmInfo?.logo_url || ""}
+                onChange={(url) =>
+                  setEditingRecord((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          firmInfo: { ...(prev.firmInfo || {}), logo_url: url },
+                        }
+                      : null
+                  )
+                }
+                onToast={showToast}
+              />
             </div>
 
             <div className="px-6 py-4 border-t border-white/10 flex items-center justify-end gap-3">
@@ -824,13 +1045,32 @@ function RecordRow({
 
   const divCategories = CATEGORIES[r.division] || [];
 
+  const thumb = r.firmInfo?.logo_url || r.firmInfo?.photo_url || "";
+  const isLogoThumb = Boolean(r.firmInfo?.logo_url);
+
   return (
     <div className="grid grid-cols-[1.4fr_220px_70px_90px_110px_115px] gap-4 items-center px-5 py-3.5 hover:bg-white/[0.02] transition-colors">
-      <div className="min-w-0">
-        <p className="text-sm text-white font-medium truncate">{r.name}</p>
-        <p className="text-[10.5px] font-mono text-white/40 mt-0.5 truncate">
-          {r.recognitionId} · {r.location}
-        </p>
+      <div className="min-w-0 flex items-center gap-3">
+        <div className="w-9 h-9 rounded-full bg-[#C5A059]/10 border border-[#C5A059]/25 flex items-center justify-center shrink-0 overflow-hidden">
+          {thumb ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={thumb}
+              alt={r.name}
+              className={isLogoThumb ? "w-full h-full object-contain p-1" : "w-full h-full object-cover"}
+            />
+          ) : r.division?.startsWith("Law Firm") ? (
+            <Building2 className="w-3.5 h-3.5 text-[#E3CDA4]" />
+          ) : (
+            <User className="w-3.5 h-3.5 text-[#E3CDA4]" />
+          )}
+        </div>
+        <div className="min-w-0">
+          <p className="text-sm text-white font-medium truncate">{r.name}</p>
+          <p className="text-[10.5px] font-mono text-white/40 mt-0.5 truncate">
+            {r.recognitionId} · {r.location}
+          </p>
+        </div>
       </div>
 
       {/* Quick Inline Category Band Switcher */}
