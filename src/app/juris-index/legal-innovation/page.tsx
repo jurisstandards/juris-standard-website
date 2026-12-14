@@ -113,8 +113,7 @@ export default function LegalInnovationTerminal() {
           supabase
             .from("juris_records")
             .select("*")
-            .ilike("division", "Legal Innovation%")
-            .order("sort_order", { ascending: true, nullsFirst: false }),
+            .ilike("division", "Legal Innovation%"),
         ]);
 
         if (active && cfg?.divisions?.["legal-innovation"]) {
@@ -127,12 +126,36 @@ export default function LegalInnovationTerminal() {
           setExpandedBands((prev) => ({ ...initialExpanded, ...prev }));
         }
 
-        const { data, error } = supaRes;
+        let rows: any[] = [];
+        if (!supaRes.error && Array.isArray(supaRes.data)) {
+          rows = supaRes.data;
+        } else {
+          const fallbackRes = await fetch("/api/admin/records");
+          if (fallbackRes.ok) {
+            const json = await fallbackRes.json();
+            if (Array.isArray(json)) {
+              rows = json.filter((r: any) =>
+                String(r.division || "").toLowerCase().startsWith("legal innovation")
+              );
+            }
+          }
+        }
 
-        if (!error && Array.isArray(data) && active) {
-          setDynamicInnovators(
-            data.filter((d: any) => d.is_visible !== false && (!d.status || d.status === "active"))
-          );
+        if (active) {
+          const sorted = rows
+            .filter(
+              (d: any) =>
+                !String(d.id || "").startsWith("__sys_") &&
+                d.is_visible !== false &&
+                d.firmInfo?.is_visible !== false &&
+                (!d.status || d.status === "active")
+            )
+            .sort((a: any, b: any) => {
+              const sa = a.sort_order ?? a.firmInfo?.sort_order ?? 999999;
+              const sb = b.sort_order ?? b.firmInfo?.sort_order ?? 999999;
+              return Number(sa) - Number(sb);
+            });
+          setDynamicInnovators(sorted);
         }
       } catch (e) {
         console.error("Error loading Legal Innovation records:", e);
@@ -152,11 +175,25 @@ export default function LegalInnovationTerminal() {
       .filter((b) => b.visible !== false)
       .sort((a, b) => a.order - b.order);
 
-    return orderedCfgBands.map((cfgBand) => {
+    const normCat = (s: string | undefined) =>
+      String(s || "").replace(/\u2122/g, "").replace(/™/g, "").trim().toLowerCase();
+
+    const bandKeys = orderedCfgBands.map((b) => normCat(b.matchCategory || b.title));
+
+    return orderedCfgBands.map((cfgBand, bandIdx) => {
       const canonicalCat = cfgBand.matchCategory || cfgBand.title;
-      const isDefaultPrincipal = cfgBand.id === "principal";
+      const targetNorm = normCat(canonicalCat);
+      const targetTitleNorm = normCat(cfgBand.title);
+      const expectedTier = String(bandIdx + 1).padStart(2, "0");
+
       const allInBand: InnovatorRecord[] = dynamicInnovators
-        .filter((l) => l.category === canonicalCat || (isDefaultPrincipal && !l.category))
+        .filter((l) => {
+          const lc = normCat(l.category);
+          if (lc && (lc === targetNorm || lc === targetTitleNorm)) return true;
+          if (!lc && l.tier === expectedTier) return true;
+          if (bandIdx === 0 && (!lc || !bandKeys.includes(lc))) return true;
+          return false;
+        })
         .map((l) => ({
           id: l.id,
           name: l.name,

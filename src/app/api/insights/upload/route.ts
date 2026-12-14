@@ -19,8 +19,11 @@ async function ensurePublicBucket(db: ReturnType<typeof getServiceRoleClient>) {
 export async function POST(req: NextRequest) {
   try {
     const actor = await verifyEditorialActor(req);
-    if (!actor || actor.role === "user") {
-      return NextResponse.json({ error: "Editorial access required." }, { status: 403 });
+    if (!actor) {
+      return NextResponse.json(
+        { error: "Please sign in to upload a custom cover image, or choose one of our curated presets." },
+        { status: 401 }
+      );
     }
 
     const form = await req.formData();

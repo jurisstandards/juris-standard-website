@@ -349,7 +349,47 @@ export function OfficialRecordProfilePage({
   const founded: string = record.firmInfo?.founded || "";
   const structure: string = record.firmInfo?.size || "";
   const website: string = record.firmInfo?.website || "";
-  const shortDesc: string = record.firmInfo?.description || "";
+  const linkedinUrl: string = record.firmInfo?.linkedin || "";
+  const profileUrl: string = record.firmInfo?.profile_url || "";
+  const managingPartner: string = record.firmInfo?.managing_partner || "";
+  const founderCeo: string = record.firmInfo?.founder_ceo || "";
+  const yearsOfPractice: string = record.firmInfo?.years_of_practice || "";
+  const fullNarrative: string =
+    record.firmInfo?.full_bio || record.firmInfo?.description || "";
+  const shortDesc: string =
+    fullNarrative.length > 0 && fullNarrative.length <= 95 ? fullNarrative : "";
+  const longBiography: string =
+    fullNarrative.length > 95
+      ? fullNarrative
+      : record.firmInfo?.full_bio && record.firmInfo.full_bio !== shortDesc
+      ? record.firmInfo.full_bio
+      : "";
+  const achievements: string = record.firmInfo?.achievements || "";
+  const industries: string = record.firmInfo?.industries || "";
+  const memberships: string = record.firmInfo?.memberships || "";
+  const secondaryPractices: string = record.firmInfo?.secondary_practices || "";
+  const offices: string = record.firmInfo?.offices || "";
+  const partnersCount: string = record.firmInfo?.partners || "";
+  const lawyersCount: string = record.firmInfo?.lawyers || "";
+  const productCategory: string = record.firmInfo?.product_category || "";
+  const marketsServed: string = record.firmInfo?.markets_served || "";
+
+  const hasExtendedProfile = Boolean(
+    longBiography ||
+      achievements ||
+      industries ||
+      memberships ||
+      secondaryPractices ||
+      offices ||
+      managingPartner ||
+      founderCeo ||
+      yearsOfPractice ||
+      linkedinUrl ||
+      profileUrl ||
+      productCategory ||
+      marketsServed
+  );
+
   const isActive = !record.status || String(record.status).toLowerCase() === "active";
   const qrTargetUrl = `${origin}${profilePath}`;
   const containerClasses = "w-full max-w-[1480px] mx-auto px-6 md:px-12 lg:px-20";
@@ -598,31 +638,47 @@ export function OfficialRecordProfilePage({
                 </div>
 
                 {/* Center Showcase: Portrait (for individuals) OR Crest/Logo + Division Sculpture (for firms/orgs) */}
-                <div className="relative z-10 flex-1 flex flex-col items-center justify-center py-6">
-                  {config.entityKind === "professional" && photoUrl ? (
-                    <div className="relative flex flex-col items-center">
-                      <div className="w-40 h-48 sm:w-44 sm:h-52 p-1.5 border border-[#C5A059]/45 bg-[#050505] rounded-[2px] shadow-[0_20px_45px_rgba(0,0,0,0.9)] overflow-hidden">
+                <div className="relative z-10 flex-1 flex flex-col items-center justify-center py-5">
+                  {config.entityKind === "professional" && (photoUrl || logoUrl) ? (
+                    <div className="relative flex flex-col items-center gap-3">
+                      <div className="w-44 h-56 sm:w-52 sm:h-64 p-1.5 border border-[#C5A059]/50 bg-[#050505] rounded-[2px] shadow-[0_22px_50px_rgba(0,0,0,0.92)] overflow-hidden">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
-                          src={photoUrl}
+                          src={photoUrl || logoUrl}
                           alt={record.name}
                           className="w-full h-full object-cover object-top"
                         />
                       </div>
+                      <span className="inline-flex items-center gap-1.5 text-[9.5px] uppercase tracking-[0.22em] text-[#E3CDA4]/85">
+                        <ShieldCheck className="w-3.5 h-3.5 text-[#C5A059]" />
+                        <span>Verified Counsel Portrait</span>
+                      </span>
                     </div>
-                  ) : logoUrl ? (
-                    <div className="flex flex-col items-center gap-5 w-full">
-                      <div className="w-full max-w-[260px] h-28 px-6 py-4 rounded-[2px] border border-[#C5A059]/35 bg-[#050505]/95 flex items-center justify-center shadow-[0_18px_40px_rgba(0,0,0,0.85)]">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={logoUrl}
-                          alt={`${record.name} Official Logo`}
-                          className="max-w-full max-h-full object-contain"
-                        />
-                      </div>
+                  ) : logoUrl || photoUrl ? (
+                    <div className="flex flex-col items-center gap-4 w-full">
+                      {logoUrl && (
+                        <div className="w-full max-w-[270px] h-28 px-6 py-4 rounded-[2px] border border-[#C5A059]/35 bg-[#050505]/95 flex items-center justify-center shadow-[0_18px_40px_rgba(0,0,0,0.85)]">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={logoUrl}
+                            alt={`${record.name} Official Logo`}
+                            className="max-w-full max-h-full object-contain"
+                          />
+                        </div>
+                      )}
+                      {photoUrl && photoUrl !== logoUrl && (
+                        <div className="w-36 h-44 p-1 border border-[#C5A059]/40 bg-[#050505] rounded-[2px] overflow-hidden shadow-xl">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={photoUrl}
+                            alt={record.name}
+                            className="w-full h-full object-cover object-top"
+                          />
+                        </div>
+                      )}
                       <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.24em] text-[#C5A059]/85">
                         <ShieldCheck className="w-3.5 h-3.5 text-[#C5A059]" />
-                        <span>Verified Institutional Seal</span>
+                        <span>Verified Institutional Insignia</span>
                       </div>
                     </div>
                   ) : (
@@ -792,6 +848,30 @@ export function OfficialRecordProfilePage({
                     <ExternalLink className="w-3 h-3" />
                   </a>
                 )}
+
+                {linkedinUrl && (
+                  <a
+                    href={linkedinUrl.startsWith("http") ? linkedinUrl : `https://${linkedinUrl}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-[10.5px] uppercase tracking-[0.18em] text-[#E3CDA4] hover:text-white transition-colors w-fit"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5 text-[#C5A059]" />
+                    <span>LinkedIn Profile</span>
+                  </a>
+                )}
+
+                {profileUrl && (
+                  <a
+                    href={profileUrl.startsWith("http") ? profileUrl : `https://${profileUrl}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-[10.5px] uppercase tracking-[0.18em] text-[#E3CDA4] hover:text-white transition-colors w-fit"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5 text-[#C5A059]" />
+                    <span>Chambers / Firm Profile</span>
+                  </a>
+                )}
               </div>
             </div>
 
@@ -820,6 +900,161 @@ export function OfficialRecordProfilePage({
           </div>
         </div>
       </section>
+
+      {/* ════════════════════════════════════════════════════════════════
+          SECTION 2B — FULL EDITORIAL BIOGRAPHY, MANDATES & CREDENTIALS
+      ════════════════════════════════════════════════════════════════ */}
+      {hasExtendedProfile && (
+        <section className="w-full bg-[#050505] border-b border-white/[0.07] py-12 lg:py-16">
+          <div className={containerClasses}>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12">
+              {/* Left 7 Cols: Full Biography / Institutional Profile & Notable Mandates */}
+              <div className="lg:col-span-7 flex flex-col gap-8">
+                {longBiography && (
+                  <div>
+                    <div className="inline-flex items-center gap-3 mb-4">
+                      <span className="w-6 h-[1px] bg-[#C5A059]" />
+                      <span className="text-[10px] uppercase tracking-[0.28em] text-[#C5A059] font-semibold">
+                        {config.entityKind === "professional"
+                          ? "Editorial Biography & Practice Profile"
+                          : "Institutional Overview & Heritage"}
+                      </span>
+                    </div>
+                    <div className="space-y-4 text-sm sm:text-[15px] text-white/78 leading-[1.82] font-light whitespace-pre-line">
+                      {longBiography}
+                    </div>
+                  </div>
+                )}
+
+                {achievements && (
+                  <div className="p-6 bg-white/[0.02] border border-[#C5A059]/22 rounded-[2px]">
+                    <span className="text-[10px] uppercase tracking-[0.26em] text-[#E3CDA4] font-semibold block mb-3">
+                      Representative Mandates, Publications &amp; Highlights
+                    </span>
+                    <div className="text-xs sm:text-sm text-white/72 leading-[1.78] font-light whitespace-pre-line">
+                      {achievements}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Right 5 Cols: Structured Dossier Credentials */}
+              <div className="lg:col-span-5">
+                <div className="p-6 sm:p-7 bg-[#080808] border border-white/[0.08] rounded-[2px] flex flex-col gap-5">
+                  <span className="text-[10px] uppercase tracking-[0.26em] text-[#C5A059] font-semibold pb-3 border-b border-white/[0.07]">
+                    Extended Dossier Particulars
+                  </span>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                    {managingPartner && (
+                      <div className="flex flex-col gap-1">
+                        <span className="text-[9.5px] uppercase tracking-[0.2em] text-white/40">
+                          Managing Partner
+                        </span>
+                        <span className="text-xs text-white/90">{managingPartner}</span>
+                      </div>
+                    )}
+                    {founderCeo && (
+                      <div className="flex flex-col gap-1">
+                        <span className="text-[9.5px] uppercase tracking-[0.2em] text-white/40">
+                          Founder / Leadership
+                        </span>
+                        <span className="text-xs text-white/90">{founderCeo}</span>
+                      </div>
+                    )}
+                    {yearsOfPractice && (
+                      <div className="flex flex-col gap-1">
+                        <span className="text-[9.5px] uppercase tracking-[0.2em] text-white/40">
+                          Experience
+                        </span>
+                        <span className="text-xs text-white/90">
+                          {yearsOfPractice}
+                          {/year/i.test(yearsOfPractice) ? "" : " Years in Practice"}
+                        </span>
+                      </div>
+                    )}
+                    {(partnersCount || lawyersCount) && (
+                      <div className="flex flex-col gap-1">
+                        <span className="text-[9.5px] uppercase tracking-[0.2em] text-white/40">
+                          Bench Strength
+                        </span>
+                        <span className="text-xs text-white/90">
+                          {[
+                            partnersCount ? `${partnersCount} Partners` : "",
+                            lawyersCount ? `${lawyersCount} Lawyers` : "",
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
+                      </div>
+                    )}
+                    {productCategory && (
+                      <div className="flex flex-col gap-1">
+                        <span className="text-[9.5px] uppercase tracking-[0.2em] text-white/40">
+                          Innovation Category
+                        </span>
+                        <span className="text-xs text-white/90">{productCategory}</span>
+                      </div>
+                    )}
+                    {marketsServed && (
+                      <div className="flex flex-col gap-1">
+                        <span className="text-[9.5px] uppercase tracking-[0.2em] text-white/40">
+                          Markets Served
+                        </span>
+                        <span className="text-xs text-white/90">{marketsServed}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {secondaryPractices && (
+                    <div className="flex flex-col gap-1 pt-2 border-t border-white/[0.06]">
+                      <span className="text-[9.5px] uppercase tracking-[0.2em] text-white/40">
+                        Additional Practice Areas
+                      </span>
+                      <span className="text-xs text-white/80 leading-relaxed font-light">
+                        {secondaryPractices}
+                      </span>
+                    </div>
+                  )}
+
+                  {industries && (
+                    <div className="flex flex-col gap-1 pt-2 border-t border-white/[0.06]">
+                      <span className="text-[9.5px] uppercase tracking-[0.2em] text-white/40">
+                        Sector &amp; Industry Focus
+                      </span>
+                      <span className="text-xs text-white/80 leading-relaxed font-light">
+                        {industries}
+                      </span>
+                    </div>
+                  )}
+
+                  {offices && (
+                    <div className="flex flex-col gap-1 pt-2 border-t border-white/[0.06]">
+                      <span className="text-[9.5px] uppercase tracking-[0.2em] text-white/40">
+                        Office Network
+                      </span>
+                      <span className="text-xs text-white/80 leading-relaxed font-light">
+                        {offices}
+                      </span>
+                    </div>
+                  )}
+
+                  {memberships && (
+                    <div className="flex flex-col gap-1 pt-2 border-t border-white/[0.06]">
+                      <span className="text-[9.5px] uppercase tracking-[0.2em] text-white/40">
+                        Bar Admissions &amp; Professional Affiliations
+                      </span>
+                      <span className="text-xs text-white/80 leading-relaxed font-light">
+                        {memberships}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* ════════════════════════════════════════════════════════════════
           SECTION 3 — EXPLORE WITHIN THE JURIS STANDARD™ (100% WORKING)

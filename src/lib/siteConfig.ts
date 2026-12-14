@@ -125,6 +125,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
     { name: "Home", href: "/", visible: true },
     { name: "The Index", href: "/enter-the-index", visible: true },
     { name: "Intelligence", href: "/intelligence", visible: true },
+    { name: "Magazine", href: "/magazine", visible: true },
     { name: "Network", href: "/network", visible: true },
     { name: "Awards", href: "/awards", visible: true },
     { name: "Membership", href: "/membership", visible: true },

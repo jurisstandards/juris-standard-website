@@ -113,8 +113,7 @@ export default function FutureLeadersTerminal() {
           supabase
             .from("juris_records")
             .select("*")
-            .ilike("division", "Future Leaders%")
-            .order("sort_order", { ascending: true, nullsFirst: false }),
+            .ilike("division", "Future Leaders%"),
         ]);
 
         if (active && cfg?.divisions?.["future-leaders"]) {
@@ -127,12 +126,36 @@ export default function FutureLeadersTerminal() {
           setExpandedBands((prev) => ({ ...initialExpanded, ...prev }));
         }
 
-        const { data, error } = supaRes;
+        let rows: any[] = [];
+        if (!supaRes.error && Array.isArray(supaRes.data)) {
+          rows = supaRes.data;
+        } else {
+          const fallbackRes = await fetch("/api/admin/records");
+          if (fallbackRes.ok) {
+            const json = await fallbackRes.json();
+            if (Array.isArray(json)) {
+              rows = json.filter((r: any) =>
+                String(r.division || "").toLowerCase().startsWith("future leaders")
+              );
+            }
+          }
+        }
 
-        if (!error && Array.isArray(data) && active) {
-          setDynamicLawyers(
-            data.filter((d: any) => d.is_visible !== false && (!d.status || d.status === "active"))
-          );
+        if (active) {
+          const sorted = rows
+            .filter(
+              (d: any) =>
+                !String(d.id || "").startsWith("__sys_") &&
+                d.is_visible !== false &&
+                d.firmInfo?.is_visible !== false &&
+                (!d.status || d.status === "active")
+            )
+            .sort((a: any, b: any) => {
+              const sa = a.sort_order ?? a.firmInfo?.sort_order ?? 999999;
+              const sb = b.sort_order ?? b.firmInfo?.sort_order ?? 999999;
+              return Number(sa) - Number(sb);
+            });
+          setDynamicLawyers(sorted);
         }
       } catch (e) {
         console.error("Error loading Future Leaders records:", e);
@@ -152,11 +175,25 @@ export default function FutureLeadersTerminal() {
       .filter((b) => b.visible !== false)
       .sort((a, b) => a.order - b.order);
 
-    return orderedCfgBands.map((cfgBand) => {
+    const normCat = (s: string | undefined) =>
+      String(s || "").replace(/\u2122/g, "").replace(/™/g, "").trim().toLowerCase();
+
+    const bandKeys = orderedCfgBands.map((b) => normCat(b.matchCategory || b.title));
+
+    return orderedCfgBands.map((cfgBand, bandIdx) => {
       const canonicalCat = cfgBand.matchCategory || cfgBand.title;
-      const isDefaultPrincipal = cfgBand.id === "principal";
+      const targetNorm = normCat(canonicalCat);
+      const targetTitleNorm = normCat(cfgBand.title);
+      const expectedTier = String(bandIdx + 1).padStart(2, "0");
+
       const allInBand: FutureLeaderRecord[] = dynamicLawyers
-        .filter((l) => l.category === canonicalCat || (isDefaultPrincipal && !l.category))
+        .filter((l) => {
+          const lc = normCat(l.category);
+          if (lc && (lc === targetNorm || lc === targetTitleNorm)) return true;
+          if (!lc && l.tier === expectedTier) return true;
+          if (bandIdx === 0 && (!lc || !bandKeys.includes(lc))) return true;
+          return false;
+        })
         .map((l) => ({
           id: l.id,
           name: l.name,
@@ -1003,19 +1040,22 @@ function FutureLeaderDirectoryCard({
       </div>
 
       <div className="flex-1 flex flex-col justify-center items-center text-center px-5 py-3 relative z-10">
-        <div className="w-16 h-16 rounded-full border border-[#C5A059]/30 group-hover/card:border-[#C5A059]/75 bg-gradient-to-b from-[#15120c] to-[#080808] flex items-center justify-center mb-4 overflow-hidden shadow-[0_6px_20px_rgba(0,0,0,0.6)] transition-colors">
-          {lawyer.photoUrl ? (
+        {lawyer.photoUrl ? (
+          <div className="w-[76px] h-[92px] rounded-[3px] p-[2px] border border-[#C5A059]/45 group-hover/card:border-[#E3CDA4] bg-[#070707] flex items-center justify-center mb-3.5 overflow-hidden shadow-[0_10px_25px_rgba(0,0,0,0.8)] transition-colors shrink-0">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={lawyer.photoUrl}
               alt={lawyer.name}
-              className="w-full h-full object-cover"
+              className="w-full h-full object-cover object-top rounded-[2px]"
             />
-          ) : (
+          </div>
+        ) : (
+          <div className="w-16 h-16 rounded-full border border-[#C5A059]/30 group-hover/card:border-[#C5A059]/75 bg-gradient-to-b from-[#15120c] to-[#080808] flex items-center justify-center mb-4 overflow-hidden shadow-[0_6px_20px_rgba(0,0,0,0.6)] transition-colors shrink-0">
             <span className="font-serif text-base tracking-[0.12em] text-[#E3CDA4]/85 group-hover/card:text-[#F3EADA] transition-colors">
               {initials}
             </span>
-          )}
-        </div>
+          </div>
+        )}
 
         <h3 className="font-serif text-[1.12rem] leading-snug tracking-[0.04em] text-white/95 group-hover/card:text-white transition-colors mb-1.5">
           {lawyer.name}

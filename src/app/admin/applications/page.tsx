@@ -34,7 +34,12 @@ import {
   UploadCloud,
   Sparkles,
   RotateCcw,
+  Eye,
 } from "lucide-react";
+import {
+  AdminRecordWebsitePreviewModal,
+  AdminWebsitePreviewData,
+} from "@/components/admin/AdminRecordWebsitePreviewModal";
 
 interface StoredDoc {
   path: string;
@@ -789,6 +794,105 @@ function AdminApplicationsInner() {
   const [rejectNote, setRejectNote] = useState("");
   const [rejecting, setRejecting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [previewData, setPreviewData] = useState<AdminWebsitePreviewData | null>(null);
+  const [lastApprovedUrl, setLastApprovedUrl] = useState<Record<string, string>>({});
+
+  const buildPreviewFromApp = (
+    app: Application,
+    overrideDiv?: string,
+    overrideCat?: string,
+    overrideYear?: string
+  ): AdminWebsitePreviewData => {
+    const div =
+      overrideDiv ||
+      normalizeDivision(app.assigned_division || app.applying_for_division) ||
+      DIVISIONS[0];
+    const cat =
+      overrideCat ||
+      app.assigned_category ||
+      CATEGORIES[div]?.[0] ||
+      "Principal Record";
+    const yr = overrideYear || app.assigned_year || "2027";
+    const isFirmOrOrg =
+      div.startsWith("Law Firm") || div.toLowerCase().includes("innovation");
+    const subId = app.submission_details?.identity || {};
+    const subPr = app.submission_details?.practice || {};
+    const subBio = app.submission_details?.biography || {};
+    const subPre = app.submission_details?.presence || {};
+
+    const recognisedName = !isFirmOrOrg
+      ? subId.fullName || app.contact_name || app.firm_name
+      : subId.firmName || subId.orgName || app.firm_name;
+
+    const photoUrl =
+      app.document_links?.curated_photo?.url ||
+      app.documents?.curated_photo?.url ||
+      app.document_links?.photo?.url ||
+      "";
+    const logoUrl =
+      app.document_links?.curated_logo?.url ||
+      app.documents?.curated_logo?.url ||
+      app.document_links?.logo?.url ||
+      app.logo_url ||
+      "";
+
+    const divPath = div.startsWith("Law Firm")
+      ? "/juris-index/law-firms"
+      : div.toLowerCase().includes("innovation")
+      ? "/juris-index/legal-innovation"
+      : div.toLowerCase().includes("litigation")
+      ? "/juris-index/professionals/litigation-masters"
+      : div.toLowerCase().includes("women")
+      ? "/juris-index/professionals/women-leaders"
+      : div.toLowerCase().includes("future")
+      ? "/juris-index/professionals/future-leaders"
+      : "/juris-index/professionals/corporate-elite";
+
+    return {
+      name: recognisedName,
+      division: div,
+      category: cat,
+      year: yr,
+      location: app.headquarters_city || subId.hqCity || subId.city || "",
+      jurisdiction: app.country || subId.hqCountry || subId.country || "India",
+      designation: subId.designation || app.contact_designation || "",
+      firmName: !isFirmOrOrg
+        ? subId.organization ||
+          (app.firm_name !== recognisedName ? app.firm_name : "")
+        : "",
+      founded: app.year_established || subId.yearEstablished || "",
+      size: app.firm_size || subPr.firmSize || subPr.orgSize || "",
+      yearsOfPractice: subPr.yearsOfPractice || "",
+      managingPartner: subId.managingPartner || subId.founderCeo || "",
+      offices: app.offices || subPr.officeLocations || "",
+      industries: subPr.industries || subPr.industriesServed || "",
+      memberships: subPr.memberships || "",
+      website: app.website_url || subPre.website || subPre.firmProfile || "",
+      linkedin: subPre.linkedin || "",
+      practiceAreas:
+        app.practice_areas?.length > 0
+          ? app.practice_areas
+          : app.submission_details?.selected_practice_areas || [],
+      whyThisRecord: app.key_areas_for_recognition || "",
+      biography:
+        app.about_firm ||
+        subBio.bio ||
+        subBio.firmHistory ||
+        subBio.companyInnovation ||
+        "",
+      achievements:
+        app.achievements ||
+        subPre.publications ||
+        subPre.publicationsInsights ||
+        subPre.caseStudies ||
+        "",
+      photoUrl,
+      logoUrl,
+      liveUrl:
+        lastApprovedUrl[app.id] ||
+        (app.status === "approved" ? divPath : undefined),
+    };
+  };
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -860,9 +964,16 @@ function AdminApplicationsInner() {
             undefined,
         }),
       });
-      if (!res.ok) throw new Error((await res.json()).error);
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error);
+      if (json.record_url) {
+        setLastApprovedUrl((prev) => ({
+          ...prev,
+          [approveModal.id]: json.record_url,
+        }));
+      }
       setApproveModal(null);
-      showToast("Application approved & published publicly with media!");
+      showToast("Application approved & published publicly with full profile & media!");
       fetchApplications();
     } catch (e: any) {
       showToast("Error: " + (e?.message || String(e)));
@@ -1095,6 +1206,15 @@ function AdminApplicationsInner() {
 
                     {/* Actions */}
                     <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-white/[0.08]">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewData(buildPreviewFromApp(app))}
+                        className="jf-btn-outline inline-flex items-center gap-2 px-4 py-2 text-[10.5px] font-semibold uppercase tracking-[0.16em] rounded-[2px] cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5 text-[#C5A059]" />
+                        <span>Preview Website Card &amp; Profile</span>
+                      </button>
+
                       {(app.status === "pending" || app.status === "on_hold") && (
                         <>
                           <button
@@ -1140,13 +1260,37 @@ function AdminApplicationsInner() {
                       )}
 
                       {app.status === "approved" && app.assigned_division && (
-                        <p className="text-xs text-emerald-300/85">
-                          Published in{" "}
-                          <strong className="text-emerald-300">
-                            {stripTM(app.assigned_division)}
-                          </strong>{" "}
-                          → {stripTM(app.assigned_category)} ({app.assigned_year})
-                        </p>
+                        <div className="flex flex-wrap items-center gap-3">
+                          <p className="text-xs text-emerald-300/85">
+                            Published in{" "}
+                            <strong className="text-emerald-300">
+                              {stripTM(app.assigned_division)}
+                            </strong>{" "}
+                            → {stripTM(app.assigned_category)} ({app.assigned_year})
+                          </p>
+                          <a
+                            href={
+                              lastApprovedUrl[app.id] ||
+                              (app.assigned_division.startsWith("Law Firm")
+                                ? "/juris-index/law-firms"
+                                : app.assigned_division.toLowerCase().includes("innovation")
+                                ? "/juris-index/legal-innovation"
+                                : app.assigned_division.toLowerCase().includes("litigation")
+                                ? "/juris-index/professionals/litigation-masters"
+                                : app.assigned_division.toLowerCase().includes("women")
+                                ? "/juris-index/professionals/women-leaders"
+                                : app.assigned_division.toLowerCase().includes("future")
+                                ? "/juris-index/professionals/future-leaders"
+                                : "/juris-index/professionals/corporate-elite")
+                            }
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[2px] bg-emerald-500/12 border border-emerald-400/35 text-emerald-300 text-[10px] uppercase tracking-[0.16em] font-semibold hover:bg-emerald-500/20"
+                          >
+                            <span>Open Live Section</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        </div>
                       )}
 
                       <button
@@ -1312,7 +1456,7 @@ function AdminApplicationsInner() {
                 />
               </div>
 
-              <div className="flex items-center gap-3 pt-2">
+              <div className="flex flex-wrap items-center gap-2.5 pt-2">
                 <button
                   type="button"
                   onClick={handleApprove}
@@ -1328,8 +1472,25 @@ function AdminApplicationsInner() {
                 </button>
                 <button
                   type="button"
+                  onClick={() =>
+                    setPreviewData(
+                      buildPreviewFromApp(
+                        approveModal,
+                        placement.division,
+                        placement.category,
+                        placement.year
+                      )
+                    )
+                  }
+                  className="jf-btn-outline inline-flex items-center gap-1.5 px-4 py-3 text-xs font-semibold uppercase tracking-[0.16em] rounded-[2px] cursor-pointer"
+                >
+                  <Eye className="w-3.5 h-3.5 text-[#C5A059]" />
+                  <span>Preview</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => setApproveModal(null)}
-                  className="px-5 py-3 border border-white/15 text-xs uppercase tracking-[0.16em] text-white/65 hover:text-white rounded-[2px]"
+                  className="px-4 py-3 border border-white/15 text-xs uppercase tracking-[0.16em] text-white/65 hover:text-white rounded-[2px]"
                 >
                   Cancel
                 </button>
@@ -1399,6 +1560,11 @@ function AdminApplicationsInner() {
           </div>
         </div>
       )}
+
+      <AdminRecordWebsitePreviewModal
+        data={previewData}
+        onClose={() => setPreviewData(null)}
+      />
     </div>
   );
 }

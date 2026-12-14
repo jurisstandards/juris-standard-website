@@ -13,7 +13,7 @@ import { AwardCard } from "@/components/ui/AwardCard";
 import { InsightCard } from "@/components/ui/InsightCard";
 import { MembershipCard } from "@/components/ui/MembershipCard";
 import { GlowingWorldMap } from "@/components/ui/GlowingWorldMap";
-import { Play, Globe, Menu, ShieldCheck, ArrowRight, Landmark, Users, Star, Award, Scale, Megaphone, Gem, Crown, TrendingUp, Zap } from "lucide-react";
+import { Play, Globe, Menu, ShieldCheck, ArrowRight, Landmark, Users, Star, Award, Scale, Megaphone, Gem, Crown, TrendingUp, Zap, BookOpen } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAppStore } from "@/lib/store";
 
@@ -53,8 +53,46 @@ const FALLBACK_HOME_INSIGHTS = [
 export default function Home() {
   const isGlobeLoaded = useAppStore((state) => state.isGlobeLoaded);
   const [homeInsights, setHomeInsights] = useState(FALLBACK_HOME_INSIGHTS);
+  const [homeMagazine, setHomeMagazine] = useState<{
+    show: boolean;
+    issueLabel: string;
+    title: string;
+    coverHeadline: string;
+    subtitle: string;
+    coverImage: string;
+    pageCount: number;
+  }>({
+    show: true,
+    issueLabel: "VOLUME I · ISSUE 01 · 2027 ANNUAL EDITION",
+    title: "THE JURIS STANDARD MAGAZINE™",
+    coverHeadline: "The New Era of Cross-Border Legal Leadership",
+    subtitle:
+      "Definitive institutional dossiers, sovereign dispute perspectives, and boardroom counsel insights shaping modern global jurisprudence.",
+    coverImage: "/collections/firm_lobby_hero.jpg",
+    pageCount: 4,
+  });
 
   useEffect(() => {
+    fetch("/api/magazine")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.edition) {
+          setHomeMagazine({
+            show: data.edition.showOnHomepage !== false,
+            issueLabel: data.edition.issueLabel || "ANNUAL EDITION",
+            title: data.edition.title || "THE JURIS STANDARD MAGAZINE™",
+            coverHeadline:
+              data.edition.coverHeadline ||
+              "The New Era of Cross-Border Legal Leadership",
+            subtitle: data.edition.subtitle || "",
+            coverImage:
+              data.edition.coverImage || "/collections/firm_lobby_hero.jpg",
+            pageCount: Array.isArray(data.pages) ? data.pages.length : 4,
+          });
+        }
+      })
+      .catch(() => {});
+
     fetch("/api/insights")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
@@ -507,6 +545,86 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      {/* 7B. Flagship Digital Magazine Spotlight (Synced from Admin Magazine Manager) */}
+      {homeMagazine.show && (
+        <section className="py-20 border-t border-white/[0.06] bg-[#040404] relative z-10 overflow-hidden">
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_right,rgba(197,160,89,0.08)_0%,transparent_65%)] pointer-events-none" />
+          <div className="w-full px-8 md:px-16 lg:px-24 xl:px-32 relative">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center p-8 sm:p-10 lg:p-12 rounded-[3px] border border-[#C5A059]/30 bg-gradient-to-br from-[#0d0b08] via-[#070707] to-[#040404] shadow-[0_30px_90px_rgba(0,0,0,0.85)]">
+              <div className="lg:col-span-7 flex flex-col justify-between">
+                <div>
+                  <div className="flex flex-wrap items-center gap-3 mb-4">
+                    <span className="inline-flex items-center gap-2 px-3 py-1 rounded-[2px] bg-[#C5A059]/14 border border-[#C5A059]/40 text-[10px] font-bold uppercase tracking-[0.24em] text-[#E3CDA4]">
+                      <BookOpen className="w-3.5 h-3.5" />
+                      {homeMagazine.title}
+                    </span>
+                    <span className="text-[10px] uppercase tracking-[0.22em] text-white/45">
+                      {homeMagazine.issueLabel}
+                    </span>
+                  </div>
+
+                  <h2 className="font-serif text-3xl sm:text-4xl lg:text-[2.6rem] text-white leading-tight tracking-wide mb-4">
+                    {homeMagazine.coverHeadline}
+                  </h2>
+
+                  <p className="text-sm sm:text-base text-white/65 font-light leading-relaxed max-w-2xl mb-8">
+                    {homeMagazine.subtitle}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-4">
+                  <Link
+                    href="/magazine"
+                    className="jf-btn-primary inline-flex items-center gap-2.5 px-7 py-3.5 text-[11px] font-bold uppercase tracking-[0.22em] rounded-[2px]"
+                  >
+                    <span>Read Digital Edition</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </Link>
+                  <span className="text-[10.5px] uppercase tracking-[0.2em] text-[#C5A059]/85">
+                    {homeMagazine.pageCount} Curated Feature Dossiers · Interactive Spread &amp; PDF
+                  </span>
+                </div>
+              </div>
+
+              <div className="lg:col-span-5 flex justify-center lg:justify-end">
+                <Link
+                  href="/magazine"
+                  className="group relative w-full max-w-[300px] aspect-[3/4] rounded-[3px] border border-[#C5A059]/50 bg-[#080705] shadow-[0_25px_70px_rgba(0,0,0,0.95)] overflow-hidden flex flex-col justify-between p-6 hover:-translate-y-1 transition-transform duration-500"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={homeMagazine.coverImage}
+                    alt={homeMagazine.coverHeadline}
+                    className="absolute inset-0 w-full h-full object-cover opacity-55 group-hover:scale-105 transition-transform duration-700"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-b from-black/85 via-black/30 to-black/95" />
+                  <div className="absolute inset-3 border border-[#C5A059]/40 pointer-events-none" />
+
+                  <div className="relative z-10 text-center pb-2.5 border-b border-[#C5A059]/35">
+                    <span className="block text-[7.5px] uppercase tracking-[0.26em] text-[#E3CDA4]/85">
+                      Annual Flagship Volume
+                    </span>
+                    <span className="font-serif text-base tracking-[0.2em] text-white uppercase block mt-0.5">
+                      The Juris Standard™
+                    </span>
+                  </div>
+
+                  <div className="relative z-10 mt-auto">
+                    <h3 className="font-serif text-lg text-white leading-snug mb-2">
+                      {homeMagazine.coverHeadline}
+                    </h3>
+                    <span className="inline-flex items-center gap-1.5 text-[9px] uppercase tracking-[0.22em] text-[#E3CDA4]">
+                      <span>Open Interactive Folio</span>
+                      <ArrowRight className="w-3 h-3 group-hover:translate-x-1 transition-transform" />
+                    </span>
+                  </div>
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* 8. Insights & Editorial */}
       <section className="py-20 relative z-10">

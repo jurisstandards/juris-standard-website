@@ -7,6 +7,10 @@ import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { DIVISIONS, CATEGORIES, stripTM, tierForCategory } from "@/lib/adminConstants";
 import {
+  AdminRecordWebsitePreviewModal,
+  AdminWebsitePreviewData,
+} from "@/components/admin/AdminRecordWebsitePreviewModal";
+import {
   Plus, Check, AlertCircle, Trash2, ExternalLink, ArrowRight,
   RefreshCw, Search, Loader2, FileText, Eye, EyeOff, Edit3, X, Save,
   UploadCloud, Download, Image as ImageIcon, Building2, User,
@@ -37,6 +41,11 @@ interface JurisRecord {
     founded?: string;
     size?: string;
     description?: string;
+    full_bio?: string;
+    achievements?: string;
+    years_of_practice?: string;
+    managing_partner?: string;
+    linkedin?: string;
     photo_url?: string;
     logo_url?: string;
     website?: string;
@@ -71,6 +80,13 @@ const EMPTY_RECORD = {
     founded: "",
     size: "",
     description: "",
+    full_bio: "",
+    achievements: "",
+    years_of_practice: "",
+    managing_partner: "",
+    website: "",
+    linkedin: "",
+    offices: "",
     photo_url: "",
     logo_url: "",
     authorized_emails: "",
@@ -266,6 +282,7 @@ function AdminRecordsInner() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [toast, setToast] = useState<string | null>(null);
+  const [previewData, setPreviewData] = useState<AdminWebsitePreviewData | null>(null);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -546,6 +563,33 @@ function AdminRecordsInner() {
                       r={r}
                       onRefresh={fetchRecords}
                       onEdit={() => openEditModal(r)}
+                      onPreview={() =>
+                        setPreviewData({
+                          name: r.name,
+                          division: r.division,
+                          category: r.category,
+                          year: r.year,
+                          recognitionId: r.recognitionId,
+                          location: r.location,
+                          jurisdiction: r.jurisdiction,
+                          designation: r.firmInfo?.designation,
+                          firmName: r.firmInfo?.firm_name,
+                          founded: r.firmInfo?.founded,
+                          size: r.firmInfo?.size,
+                          yearsOfPractice: r.firmInfo?.years_of_practice,
+                          managingPartner: r.firmInfo?.managing_partner,
+                          offices: r.firmInfo?.offices,
+                          website: r.firmInfo?.website,
+                          linkedin: r.firmInfo?.linkedin,
+                          practiceAreas: r.practiceAreas,
+                          whyThisRecord: r.whyThisRecord,
+                          biography: r.firmInfo?.full_bio || r.firmInfo?.description,
+                          achievements: r.firmInfo?.achievements,
+                          photoUrl: r.firmInfo?.photo_url,
+                          logoUrl: r.firmInfo?.logo_url,
+                          liveUrl: getPublicUrl(r),
+                        })
+                      }
                       onToast={showToast}
                     />
                   ))}
@@ -735,15 +779,98 @@ function AdminRecordsInner() {
             </div>
 
             <div className="md:col-span-2">
-              <label className={labelClass}>Subtitle / Short Description</label>
-              <input
-                className={fieldClass}
-                placeholder="e.g. Advocates & Solicitors"
-                value={form.firmInfo.description || ""}
+              <label className={labelClass}>
+                Full Editorial Biography / Institutional Overview
+              </label>
+              <textarea
+                className={`${fieldClass} min-h-[110px] resize-y`}
+                placeholder="Complete biography, practice overview, career milestones or firm history shown on the full profile page..."
+                value={form.firmInfo.full_bio || form.firmInfo.description || ""}
                 onChange={(e) =>
                   setForm((f) => ({
                     ...f,
-                    firmInfo: { ...f.firmInfo, description: e.target.value },
+                    firmInfo: {
+                      ...f.firmInfo,
+                      full_bio: e.target.value,
+                      description: e.target.value,
+                    },
+                  }))
+                }
+              />
+            </div>
+
+            <div className="md:col-span-2">
+              <label className={labelClass}>
+                Representative Mandates, Publications &amp; Achievements
+              </label>
+              <textarea
+                className={`${fieldClass} min-h-[75px] resize-y`}
+                placeholder="Landmark matters, notable advisory mandates, articles or recognition highlights..."
+                value={form.firmInfo.achievements || ""}
+                onChange={(e) =>
+                  setForm((f) => ({
+                    ...f,
+                    firmInfo: { ...f.firmInfo, achievements: e.target.value },
+                  }))
+                }
+              />
+            </div>
+
+            <div>
+              <label className={labelClass}>Official Website URL</label>
+              <input
+                className={fieldClass}
+                placeholder="https://..."
+                value={form.firmInfo.website || ""}
+                onChange={(e) =>
+                  setForm((f) => ({
+                    ...f,
+                    firmInfo: { ...f.firmInfo, website: e.target.value },
+                  }))
+                }
+              />
+            </div>
+
+            <div>
+              <label className={labelClass}>LinkedIn Profile URL</label>
+              <input
+                className={fieldClass}
+                placeholder="https://linkedin.com/in/..."
+                value={form.firmInfo.linkedin || ""}
+                onChange={(e) =>
+                  setForm((f) => ({
+                    ...f,
+                    firmInfo: { ...f.firmInfo, linkedin: e.target.value },
+                  }))
+                }
+              />
+            </div>
+
+            <div>
+              <label className={labelClass}>Years of Practice / Managing Partner</label>
+              <input
+                className={fieldClass}
+                placeholder="e.g. 18 Years or Haigreve Khaitan"
+                value={form.firmInfo.years_of_practice || ""}
+                onChange={(e) =>
+                  setForm((f) => ({
+                    ...f,
+                    firmInfo: { ...f.firmInfo, years_of_practice: e.target.value },
+                  }))
+                }
+              />
+            </div>
+
+            <div>
+              <label className={labelClass}>Office Locations</label>
+              <input
+                className={fieldClass}
+                placeholder="e.g. Mumbai, New Delhi, Bengaluru, Singapore"
+                value={form.firmInfo.offices || ""}
+                onChange={(e) =>
+                  setForm((f) => ({
+                    ...f,
+                    firmInfo: { ...f.firmInfo, offices: e.target.value },
                   }))
                 }
               />
@@ -798,7 +925,7 @@ function AdminRecordsInner() {
             </div>
           )}
 
-          <div className="flex items-center gap-3 mt-6 pt-5 border-t border-white/10">
+          <div className="flex flex-wrap items-center gap-3 mt-6 pt-5 border-t border-white/10">
             <button
               type="button"
               onClick={handlePublish}
@@ -807,6 +934,40 @@ function AdminRecordsInner() {
             >
               <span>{saving ? "Publishing..." : "Publish Record"}</span>
               <ArrowRight className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setPreviewData({
+                  name: form.name || "Sample Honouree",
+                  division: form.division,
+                  category: form.category,
+                  year: form.year,
+                  location: form.location,
+                  jurisdiction: form.jurisdiction,
+                  designation: form.firmInfo.designation,
+                  firmName: form.firmInfo.firm_name,
+                  founded: form.firmInfo.founded,
+                  size: form.firmInfo.size,
+                  yearsOfPractice: form.firmInfo.years_of_practice,
+                  offices: form.firmInfo.offices,
+                  website: form.firmInfo.website,
+                  linkedin: form.firmInfo.linkedin,
+                  practiceAreas: (form.practiceAreasStr || "")
+                    .split(",")
+                    .map((s) => s.trim())
+                    .filter(Boolean),
+                  whyThisRecord: form.whyThisRecord,
+                  biography: form.firmInfo.full_bio || form.firmInfo.description,
+                  achievements: form.firmInfo.achievements,
+                  photoUrl: form.firmInfo.photo_url,
+                  logoUrl: form.firmInfo.logo_url,
+                })
+              }
+              className="jf-btn-outline inline-flex items-center gap-2 px-5 py-3 text-xs font-semibold uppercase tracking-[0.18em] rounded-[2px] cursor-pointer"
+            >
+              <Eye className="w-4 h-4 text-[#C5A059]" />
+              <span>Preview on Website</span>
             </button>
             <button
               type="button"
@@ -961,12 +1122,150 @@ function AdminRecordsInner() {
               <div className="sm:col-span-2">
                 <label className={labelClass}>Editorial Citation / Why Recognised</label>
                 <textarea
-                  rows={3}
+                  rows={2}
                   className={fieldClass}
                   value={editingRecord.whyThisRecord || ""}
                   onChange={(e) =>
                     setEditingRecord((prev) =>
                       prev ? { ...prev, whyThisRecord: e.target.value } : null
+                    )
+                  }
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className={labelClass}>
+                  Full Editorial Biography / Institutional Overview
+                </label>
+                <textarea
+                  rows={4}
+                  className={fieldClass}
+                  placeholder="Full biography, career milestones or firm profile displayed on the public record page..."
+                  value={
+                    editingRecord.firmInfo?.full_bio ||
+                    editingRecord.firmInfo?.description ||
+                    ""
+                  }
+                  onChange={(e) =>
+                    setEditingRecord((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            firmInfo: {
+                              ...(prev.firmInfo || {}),
+                              full_bio: e.target.value,
+                              description: e.target.value,
+                            },
+                          }
+                        : null
+                    )
+                  }
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className={labelClass}>
+                  Notable Mandates, Publications &amp; Achievements
+                </label>
+                <textarea
+                  rows={2}
+                  className={fieldClass}
+                  value={editingRecord.firmInfo?.achievements || ""}
+                  onChange={(e) =>
+                    setEditingRecord((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            firmInfo: {
+                              ...(prev.firmInfo || {}),
+                              achievements: e.target.value,
+                            },
+                          }
+                        : null
+                    )
+                  }
+                />
+              </div>
+
+              <div>
+                <label className={labelClass}>Designation / Role</label>
+                <input
+                  className={fieldClass}
+                  value={editingRecord.firmInfo?.designation || ""}
+                  onChange={(e) =>
+                    setEditingRecord((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            firmInfo: {
+                              ...(prev.firmInfo || {}),
+                              designation: e.target.value,
+                            },
+                          }
+                        : null
+                    )
+                  }
+                />
+              </div>
+
+              <div>
+                <label className={labelClass}>Firm / Organisation Name</label>
+                <input
+                  className={fieldClass}
+                  value={editingRecord.firmInfo?.firm_name || ""}
+                  onChange={(e) =>
+                    setEditingRecord((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            firmInfo: {
+                              ...(prev.firmInfo || {}),
+                              firm_name: e.target.value,
+                            },
+                          }
+                        : null
+                    )
+                  }
+                />
+              </div>
+
+              <div>
+                <label className={labelClass}>Website URL</label>
+                <input
+                  className={fieldClass}
+                  value={editingRecord.firmInfo?.website || ""}
+                  onChange={(e) =>
+                    setEditingRecord((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            firmInfo: {
+                              ...(prev.firmInfo || {}),
+                              website: e.target.value,
+                            },
+                          }
+                        : null
+                    )
+                  }
+                />
+              </div>
+
+              <div>
+                <label className={labelClass}>LinkedIn URL</label>
+                <input
+                  className={fieldClass}
+                  value={editingRecord.firmInfo?.linkedin || ""}
+                  onChange={(e) =>
+                    setEditingRecord((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            firmInfo: {
+                              ...(prev.firmInfo || {}),
+                              linkedin: e.target.value,
+                            },
+                          }
+                        : null
                     )
                   }
                 />
@@ -1026,27 +1325,73 @@ function AdminRecordsInner() {
               />
             </div>
 
-            <div className="px-6 py-4 border-t border-white/10 flex items-center justify-end gap-3">
+            <div className="px-6 py-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
               <button
                 type="button"
-                onClick={() => setEditingRecord(null)}
-                className="px-4 py-2 border border-white/15 text-xs uppercase tracking-wider text-white/65 hover:text-white rounded-[2px] cursor-pointer"
+                onClick={() =>
+                  setPreviewData({
+                    name: editingRecord.name,
+                    division: editingRecord.division,
+                    category: editingRecord.category,
+                    year: editingRecord.year,
+                    recognitionId: editingRecord.recognitionId,
+                    location: editingRecord.location,
+                    jurisdiction: editingRecord.jurisdiction,
+                    designation: editingRecord.firmInfo?.designation,
+                    firmName: editingRecord.firmInfo?.firm_name,
+                    founded: editingRecord.firmInfo?.founded,
+                    size: editingRecord.firmInfo?.size,
+                    yearsOfPractice: editingRecord.firmInfo?.years_of_practice,
+                    offices: editingRecord.firmInfo?.offices,
+                    website: editingRecord.firmInfo?.website,
+                    linkedin: editingRecord.firmInfo?.linkedin,
+                    practiceAreas: editPracticeStr
+                      .split(",")
+                      .map((s) => s.trim())
+                      .filter(Boolean),
+                    whyThisRecord: editingRecord.whyThisRecord,
+                    biography:
+                      editingRecord.firmInfo?.full_bio ||
+                      editingRecord.firmInfo?.description,
+                    achievements: editingRecord.firmInfo?.achievements,
+                    photoUrl: editingRecord.firmInfo?.photo_url,
+                    logoUrl: editingRecord.firmInfo?.logo_url,
+                    liveUrl: getPublicUrl(editingRecord),
+                  })
+                }
+                className="jf-btn-outline inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold uppercase tracking-wider rounded-[2px] cursor-pointer"
               >
-                Cancel
+                <Eye className="w-3.5 h-3.5 text-[#C5A059]" />
+                <span>Preview Website View</span>
               </button>
-              <button
-                type="button"
-                onClick={handleSaveEdit}
-                disabled={saving}
-                className="jf-btn-primary inline-flex items-center gap-2 px-6 py-2 text-xs font-bold uppercase tracking-wider rounded-[2px]"
-              >
-                <Save className="w-3.5 h-3.5" />
-                <span>{saving ? "Saving..." : "Save Changes"}</span>
-              </button>
+
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setEditingRecord(null)}
+                  className="px-4 py-2 border border-white/15 text-xs uppercase tracking-wider text-white/65 hover:text-white rounded-[2px] cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveEdit}
+                  disabled={saving}
+                  className="jf-btn-primary inline-flex items-center gap-2 px-6 py-2 text-xs font-bold uppercase tracking-wider rounded-[2px]"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{saving ? "Saving..." : "Save Changes"}</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
       )}
+
+      <AdminRecordWebsitePreviewModal
+        data={previewData}
+        onClose={() => setPreviewData(null)}
+      />
     </div>
   );
 }
@@ -1055,11 +1400,13 @@ function RecordRow({
   r,
   onRefresh,
   onEdit,
+  onPreview,
   onToast,
 }: {
   r: JurisRecord;
   onRefresh: () => void;
   onEdit: () => void;
+  onPreview: () => void;
   onToast: (msg: string) => void;
 }) {
   const [pos, setPos] = useState(r.sort_order !== null && r.sort_order !== undefined ? String(r.sort_order) : "");
@@ -1204,8 +1551,16 @@ function RecordRow({
         </button>
       </div>
 
-      {/* Edit / View / Delete */}
+      {/* Preview / Edit / View / Delete */}
       <div className="flex items-center gap-1 justify-end">
+        <button
+          type="button"
+          onClick={onPreview}
+          className="p-1.5 text-[#C5A059] hover:text-[#F3EADA] border border-transparent hover:border-[#C5A059]/35 rounded-[2px] transition-colors cursor-pointer"
+          title="Preview Website Card & Profile"
+        >
+          <Eye className="w-3.5 h-3.5" />
+        </button>
         <button
           type="button"
           onClick={onEdit}

@@ -121,6 +121,7 @@ export async function GET(req: NextRequest) {
       const owned = (allRecords || []).filter((r: any) => {
         if (String(r.id || "").startsWith("__sys_")) return false;
         if (r.linked_user_id && r.linked_user_id === user.id) return true;
+        if (r.firmInfo?.linked_user_id && r.firmInfo.linked_user_id === user.id) return true;
         if (matchesAuthorizedEmails(email, r.linked_user_email)) return true;
         if (matchesAuthorizedEmails(email, r.firmInfo?.authorized_emails)) return true;
         const recName = String(r.name || "").trim().toLowerCase();
@@ -163,6 +164,7 @@ export async function GET(req: NextRequest) {
 
     const directMatch =
       (record.linked_user_id && record.linked_user_id === user.id) ||
+      (record.firmInfo?.linked_user_id && record.firmInfo.linked_user_id === user.id) ||
       matchesAuthorizedEmails(email, record.linked_user_email) ||
       matchesAuthorizedEmails(email, record.firmInfo?.authorized_emails);
 

@@ -123,7 +123,34 @@ export default function ExploreIndexPage() {
   const [records, setRecords] = useState<DirectoryRecord[]>(FALLBACK_RECORDS);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeFilterTag, setActiveFilterTag] = useState<string>("All");
+  const [magShowcase, setMagShowcase] = useState({
+    issueLabel: "ANNUAL EDITION",
+    headline: "The New Era of Cross-Border Legal Leadership",
+    subtitle:
+      "Explore how premier law firms and general counsel are navigating complex regulatory landscapes and setting new global benchmarks.",
+    pageCount: 4,
+  });
   const registryRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    fetch("/api/magazine")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.edition) {
+          setMagShowcase({
+            issueLabel: d.edition.issueLabel || "ANNUAL EDITION",
+            headline:
+              d.edition.coverHeadline ||
+              "The New Era of Cross-Border Legal Leadership",
+            subtitle:
+              d.edition.subtitle ||
+              "Definitive institutional dossiers and boardroom counsel insights.",
+            pageCount: Array.isArray(d.pages) ? d.pages.length : 4,
+          });
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     async function loadRecords() {
@@ -132,25 +159,35 @@ export default function ExploreIndexPage() {
         const data = await res.json();
         if (Array.isArray(data) && data.length > 0) {
           const active = data
-            .filter((r: any) => r.status === "active" && r.is_visible !== false)
+            .filter(
+              (r: any) =>
+                (!r.status || r.status === "active") &&
+                r.is_visible !== false &&
+                r.firmInfo?.is_visible !== false
+            )
             .map((r: any) => {
               const divBase = divisionToHref(r.division);
+              const isFirmOrOrg =
+                String(r.division || "").toLowerCase().startsWith("law firm") ||
+                String(r.division || "").toLowerCase().includes("innovation");
+              const photo = r.firmInfo?.photo_url || r.photo_url || "";
+              const logo = r.firmInfo?.logo_url || "";
               return {
-                id: r.recognitionId || r.id || "JS-2026-REC",
+                id: r.recognitionId || r.id || "JS-2027-REC",
                 name: r.name || "Recognised Entity",
                 division: r.division || "Law Firm Excellence™",
                 category: r.category || "Principal Record",
                 location: r.location || r.jurisdiction || "India",
                 jurisdiction: r.jurisdiction || "India",
-                year: r.year || "2026",
+                year: r.year || "2027",
                 type:
                   r.firmInfo?.designation ||
-                  r.firmInfo?.description ||
+                  r.firmInfo?.size ||
                   r.type ||
                   "Verified Recognition",
                 href: r.id ? `${divBase}/${encodeURIComponent(r.id)}` : divBase,
-                thumbUrl: r.firmInfo?.logo_url || r.firmInfo?.photo_url || "",
-                isLogo: Boolean(r.firmInfo?.logo_url),
+                thumbUrl: isFirmOrOrg ? logo || photo : photo || logo,
+                isLogo: isFirmOrOrg ? Boolean(logo) : Boolean(!photo && logo),
               };
             });
           if (active.length > 0) {
@@ -569,7 +606,7 @@ export default function ExploreIndexPage() {
           {/* Registry Cards Grid */}
           {filteredRecords.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredRecords.slice(0, 6).map((rec, idx) => (
+              {filteredRecords.slice(0, 9).map((rec, idx) => (
                 <Link
                   key={rec.id + idx}
                   href={rec.href.startsWith("/juris-index/record/") ? divisionToHref(rec.division) : rec.href}
@@ -590,13 +627,13 @@ export default function ExploreIndexPage() {
 
                     {/* Entity Name & Subtitle */}
                     <div className="flex items-start gap-3.5 mb-4">
-                      <div className="w-10 h-10 rounded-lg bg-white/[0.03] border border-white/10 group-hover:border-gold-500/35 flex items-center justify-center flex-shrink-0 mt-0.5 transition-colors overflow-hidden">
+                      <div className="w-11 h-12 rounded-lg bg-white/[0.03] border border-white/10 group-hover:border-gold-500/35 flex items-center justify-center flex-shrink-0 mt-0.5 transition-colors overflow-hidden">
                         {rec.thumbUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={rec.thumbUrl}
                             alt={rec.name}
-                            className={rec.isLogo ? "w-full h-full object-contain p-1.5" : "w-full h-full object-cover"}
+                            className={rec.isLogo ? "w-full h-full object-contain p-1.5" : "w-full h-full object-cover object-top"}
                           />
                         ) : rec.division.toLowerCase().includes("firm") ? (
                           <Building2 className="w-4 h-4 text-gold-400" strokeWidth={1.5} />
@@ -664,22 +701,22 @@ export default function ExploreIndexPage() {
                   <BookOpen className="w-3.5 h-3.5" />
                   FROM JURIS STANDARD MAGAZINE™
                 </span>
-                <span className="text-[0.55rem] text-neutral-400 uppercase tracking-[0.22em] px-2.5 py-1 rounded bg-white/[0.03] border border-white/10">
-                  ANNUAL EDITION
+                <span className="text-[0.55rem] text-neutral-400 uppercase tracking-[0.22em] px-2.5 py-1 rounded bg-white/[0.03] border border-white/10 truncate max-w-[200px]">
+                  {magShowcase.issueLabel}
                 </span>
               </div>
 
               <h3 className="font-serif text-2xl md:text-3xl text-white mb-3 leading-tight">
-                The New Era of Cross-Border Legal Excellence
+                {magShowcase.headline}
               </h3>
               <p className="text-xs md:text-sm text-neutral-400 font-light leading-relaxed max-w-lg mb-8">
-                Explore how premier law firms and general counsel are navigating complex regulatory landscapes and setting new global benchmarks.
+                {magShowcase.subtitle}
               </p>
             </div>
 
             <div className="relative z-10 pt-5 border-t border-white/[0.08] flex items-center justify-between">
               <span className="text-[0.55rem] uppercase tracking-[0.22em] text-neutral-500">
-                Official Record Publication · PDF &amp; Interactive Spread
+                {magShowcase.pageCount} Feature Dossiers · PDF &amp; Interactive Spread
               </span>
               <Link
                 href="/magazine"

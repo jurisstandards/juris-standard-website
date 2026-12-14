@@ -119,8 +119,7 @@ export default function LawFirmExcellenceTerminal() {
           supabase
             .from("juris_records")
             .select("*")
-            .ilike("division", "Law Firm Excellence%")
-            .order("sort_order", { ascending: true, nullsFirst: false }),
+            .ilike("division", "Law Firm Excellence%"),
         ]);
 
         if (active && cfg?.divisions?.["law-firms"]) {
@@ -147,13 +146,21 @@ export default function LawFirmExcellenceTerminal() {
           }
         }
 
-        const relevant = rows.filter(
-          (d: any) =>
-            d.status === "active" &&
-            d.is_visible !== false &&
-            typeof d.division === "string" &&
-            d.division.startsWith("Law Firm Excellence")
-        );
+        const relevant = rows
+          .filter(
+            (d: any) =>
+              !String(d.id || "").startsWith("__sys_") &&
+              (!d.status || d.status === "active") &&
+              d.is_visible !== false &&
+              d.firmInfo?.is_visible !== false &&
+              typeof d.division === "string" &&
+              d.division.toLowerCase().startsWith("law firm")
+          )
+          .sort((a: any, b: any) => {
+            const sa = a.sort_order ?? a.firmInfo?.sort_order ?? 999999;
+            const sb = b.sort_order ?? b.firmInfo?.sort_order ?? 999999;
+            return Number(sa) - Number(sb);
+          });
 
         const mapped: FirmRecord[] = relevant.map((f: any) => ({
           id: f.id,

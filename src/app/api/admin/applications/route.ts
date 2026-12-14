@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServiceRoleClient } from "@/lib/supabase";
 import { createClient } from "@supabase/supabase-js";
 import { sendSubmissionReceiptEmail } from "@/lib/email";
+import {
+  APP_META_PREFIX,
+  loadApplicationCompanionMetaMap,
+  saveApplicationCompanionMeta,
+} from "@/lib/jurisRecordsSafe";
 
 function getAuthClient(req: NextRequest) {
   const authHeader = req.headers.get("authorization");
@@ -50,10 +55,33 @@ export async function GET(req: NextRequest) {
 
     if (error) throw error;
 
-    // Generate short-lived signed view + forced-download links for every uploaded file
     const rows = data ?? [];
+    const companionMap = await loadApplicationCompanionMetaMap(
+      db,
+      rows.map((r: any) => String(r.id))
+    );
+
+    // Merge companion documents & submission_details + generate signed preview/download URLs
     await Promise.all(
       rows.map(async (row: any) => {
+        const companion = companionMap[String(row.id)];
+        if (companion) {
+          if (
+            (!row.documents || Object.keys(row.documents).length === 0) &&
+            companion.documents
+          ) {
+            row.documents = companion.documents;
+          } else if (row.documents && companion.documents) {
+            row.documents = { ...row.documents, ...companion.documents };
+          }
+          if (!row.submission_details && companion.submission_details) {
+            row.submission_details = companion.submission_details;
+          }
+          if (!row.submitted_by_user_id && companion.submitted_by_user_id) {
+            row.submitted_by_user_id = companion.submitted_by_user_id;
+          }
+        }
+
         const docs =
           row.documents && typeof row.documents === "object"
             ? row.documents
@@ -129,12 +157,18 @@ export async function POST(req: NextRequest) {
       .select()
       .single();
 
-    // If the new `documents` / `submission_details` columns are not created yet, still save the application
     if (
       error &&
-      /documents|submission_details|column/i.test(error.message || "")
+      /documents|submission_details|submitted_by_user_id|column/i.test(
+        error.message || ""
+      )
     ) {
-      const { documents: _d, submission_details: _s, ...legacyBody } = body;
+      const {
+        documents: _d,
+        submission_details: _s,
+        logo_url: _l,
+        ...legacyBody
+      } = body;
       detailsSaved = false;
       ({ data, error } = await db
         .from("firm_applications")
@@ -145,11 +179,31 @@ export async function POST(req: NextRequest) {
         })
         .select()
         .single());
+
+      if (error && /submitted_by_user_id|column/i.test(error.message || "")) {
+        ({ data, error } = await db
+          .from("firm_applications")
+          .insert({
+            ...legacyBody,
+            status: "pending",
+          })
+          .select()
+          .single());
+      }
     }
 
     if (error) throw error;
 
-    // Send official submission confirmation/receipt email to the applicant
+    // Always persist documents & submission_details in companion juris_records row so nothing is ever lost
+    if (data?.id && (body.documents || body.submission_details)) {
+      await saveApplicationCompanionMeta(db, String(data.id), {
+        documents: body.documents || {},
+        submission_details: body.submission_details || {},
+        submitted_by_user_id: user.id,
+      });
+      detailsSaved = true;
+    }
+
     let emailSent = false;
     if (data?.contact_email) {
       emailSent = await sendSubmissionReceiptEmail({
@@ -212,10 +266,27 @@ export async function PATCH(req: NextRequest) {
     if (documents !== undefined) updatePayload.documents = documents;
     if (logo_url !== undefined) updatePayload.logo_url = logo_url;
 
-    const { error } = await db
+    // Always persist updated documents (like curated_photo / curated_logo) in companion storage too
+    if (documents !== undefined) {
+      await saveApplicationCompanionMeta(db, String(id), { documents });
+    }
+
+    let { error } = await db
       .from("firm_applications")
       .update(updatePayload)
       .eq("id", id);
+
+    if (error && /documents|logo_url|column/i.test(error.message || "")) {
+      const { documents: _d, logo_url: _l, ...fallbackPayload } = updatePayload;
+      if (Object.keys(fallbackPayload).length > 0) {
+        ({ error } = await db
+          .from("firm_applications")
+          .update(fallbackPayload)
+          .eq("id", id));
+      } else {
+        error = null;
+      }
+    }
 
     if (error) throw error;
     return NextResponse.json({ success: true });
@@ -238,6 +309,7 @@ export async function DELETE(req: NextRequest) {
 
     const db = getServiceRoleClient();
     const { error } = await db.from("firm_applications").delete().eq("id", id);
+    await db.from("juris_records").delete().eq("id", `${APP_META_PREFIX}${id}`);
 
     if (error) throw error;
     return NextResponse.json({ success: true });
