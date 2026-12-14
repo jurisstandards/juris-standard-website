@@ -65,6 +65,7 @@ export async function PATCH(req: NextRequest) {
       whyThisRecord,
       firmInfo,
       badge,
+      linked_user_email,
     } = body;
 
     if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
@@ -95,6 +96,9 @@ export async function PATCH(req: NextRequest) {
     if (jurisdiction !== undefined) updatePayload.jurisdiction = jurisdiction;
     if (practiceAreas !== undefined) updatePayload.practiceAreas = practiceAreas;
     if (whyThisRecord !== undefined) updatePayload.whyThisRecord = whyThisRecord;
+    if (linked_user_email !== undefined) {
+      updatePayload.linked_user_email = linked_user_email ? String(linked_user_email).trim() : null;
+    }
     if (firmInfo !== undefined) {
       updatePayload.firmInfo = firmInfo;
       if (typeof firmInfo === "object" && firmInfo !== null && "logo_url" in firmInfo) {

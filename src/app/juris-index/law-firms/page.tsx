@@ -14,6 +14,7 @@ import { useCountryStore } from "@/lib/countryStore";
 import { supabase } from "@/lib/supabase";
 import ScrollRow from "@/components/ui/ScrollRow";
 import { DEFAULT_SITE_CONFIG, fetchSiteConfigClient, DivisionLayoutConfig } from "@/lib/siteConfig";
+import { DivisionRecognitionFooterBar } from "@/components/recognition/DivisionRecognitionFooterBar";
 
 interface FirmRecord {
   id: string;
@@ -94,6 +95,19 @@ export default function LawFirmExcellenceTerminal() {
     setSelectedTier("all");
     setFirmSize("");
   };
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    const p = sp.get("practice");
+    const loc = sp.get("location");
+    const q = sp.get("q");
+    const tier = sp.get("tier");
+    if (p) setPracticeArea(p);
+    if (loc) setLocation(loc);
+    if (q) setSearchQuery(q);
+    if (tier) setSelectedTier(tier);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -196,10 +210,15 @@ export default function LawFirmExcellenceTerminal() {
 
       if (location) {
         const l = location.toLowerCase();
+        const fl = firm.loc.toLowerCase();
         if (l === "other cities") {
           const major = ["mumbai", "new delhi", "delhi", "bengaluru", "bangalore", "hyderabad", "chennai", "kolkata", "pune"];
-          if (major.some((m) => firm.loc.toLowerCase().includes(m))) return false;
-        } else if (!firm.loc.toLowerCase().includes(l)) {
+          if (major.some((m) => fl.includes(m))) return false;
+        } else if (l === "new delhi" || l === "delhi") {
+          if (!fl.includes("delhi")) return false;
+        } else if (l === "bengaluru" || l === "bangalore") {
+          if (!fl.includes("bengaluru") && !fl.includes("bangalore")) return false;
+        } else if (!fl.includes(l)) {
           return false;
         }
       }
@@ -784,13 +803,28 @@ export default function LawFirmExcellenceTerminal() {
                 </h2>
               </div>
 
-              <Link
-                href="/juris-index"
-                className="jf-btn-outline inline-flex items-center gap-3 px-6 py-3 text-[11px] font-semibold uppercase tracking-[0.2em] rounded-[2px] self-start sm:self-auto"
-              >
-                <span>All Divisions</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
+              <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+                {(practiceArea || location || firmSize || selectedTier !== "all") && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleReset();
+                      scrollToDirectory();
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-3 border border-[#C5A059]/45 bg-[#C5A059]/10 text-[#E3CDA4] text-[10.5px] font-semibold uppercase tracking-[0.18em] rounded-[2px] hover:bg-[#C5A059]/20 transition-colors cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    <span>Reset Active Filters</span>
+                  </button>
+                )}
+                <Link
+                  href="/juris-index"
+                  className="jf-btn-outline inline-flex items-center gap-3 px-6 py-3 text-[11px] font-semibold uppercase tracking-[0.2em] rounded-[2px]"
+                >
+                  <span>All Divisions</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-0">
@@ -992,84 +1026,22 @@ export default function LawFirmExcellenceTerminal() {
           </div>
 
           {/* ROW 3: OFFICIAL DIGITAL RECOGNITION */}
-          <div className="p-8 md:p-10 lg:px-12 lg:py-9 bg-[#040404]">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8">
-              <div className="flex flex-col gap-2">
-                <span className="text-[10px] font-bold tracking-[0.26em] text-[#C5A059] uppercase">
-                  Official Digital Recognition
-                </span>
-                <h2 className="text-lg md:text-xl font-serif tracking-wide text-white uppercase">
-                  The Juris Standard Index™
-                </h2>
-                <p className="text-xs text-white/50 tracking-wide">
-                  A mark of institutional trust. Select any recognised firm above to access its certificate, verification QR and share card.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 shrink-0">
-                {[
-                  {
-                    icon: ShieldCheck,
-                    label: "Verify",
-                    action: () => {
-                      const first = filteredFirms[0] || allFirms[0];
-                      if (first) router.push(`/juris-index/law-firms/${first.id}`);
-                      else showToast("Select any firm record to verify its official standing.");
-                    },
-                  },
-                  {
-                    icon: Share2,
-                    label: "Share Card",
-                    action: () => {
-                      const first = filteredFirms[0] || allFirms[0];
-                      if (first) router.push(`/juris-index/law-firms/${first.id}/share`);
-                      else {
-                        navigator.clipboard?.writeText(window.location.href);
-                        showToast("Directory link copied to clipboard.");
-                      }
-                    },
-                  },
-                  {
-                    icon: FileText,
-                    label: "Certificate",
-                    action: () => {
-                      const first = filteredFirms[0] || allFirms[0];
-                      if (first) router.push(`/juris-index/law-firms/${first.id}/certificate`);
-                      else showToast("Open a firm profile to download its official certificate.");
-                    },
-                  },
-                  {
-                    icon: Code2,
-                    label: "Copy Link",
-                    action: () => {
-                      navigator.clipboard?.writeText(window.location.href);
-                      showToast("Index URL copied to clipboard.");
-                    },
-                  },
-                  {
-                    icon: QrCode,
-                    label: "Submit Firm",
-                    action: () => router.push("/enter-the-index"),
-                  },
-                ].map((item) => (
-                  <button
-                    key={item.label}
-                    type="button"
-                    onClick={item.action}
-                    className="flex flex-col items-center justify-center gap-2.5 px-5 py-4 rounded-[2px] bg-white/[0.02] border border-white/[0.07] hover:border-[#C5A059]/45 hover:bg-[#C5A059]/[0.06] cursor-pointer group transition-all"
-                  >
-                    <item.icon
-                      className="w-5 h-5 text-[#C5A059]/80 group-hover:text-[#E3CDA4] transition-colors"
-                      strokeWidth={1.4}
-                    />
-                    <span className="text-[10px] text-white/60 tracking-[0.16em] uppercase group-hover:text-white transition-colors whitespace-nowrap">
-                      {item.label}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
+          <DivisionRecognitionFooterBar
+            divisionName="Law Firm Excellence™"
+            divisionHref="/juris-index/law-firms"
+            entityLabelSingular="law firm"
+            submitLabel="Submit Firm"
+            items={allFirms.map((f) => ({
+              id: f.id,
+              name: f.originalName,
+              recognitionId: f.recognitionId,
+              category: f.type,
+              location: f.loc,
+              year: f.year,
+              href: `/juris-index/law-firms/${f.id}`,
+            }))}
+            onToast={showToast}
+          />
         </div>
       </section>
 

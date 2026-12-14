@@ -8,6 +8,17 @@ import {
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
+import { RecordVaultGate } from "@/components/recognition/RecordVaultGate";
+
+function getDivisionProfileHref(division: string, id: string) {
+  const lower = (division || "").toLowerCase();
+  if (lower.startsWith("law firm")) return `/juris-index/law-firms/${id}`;
+  if (lower.includes("innovation")) return `/juris-index/legal-innovation/${id}`;
+  if (lower.includes("litigation")) return `/juris-index/professionals/litigation-masters/${id}`;
+  if (lower.includes("women")) return `/juris-index/professionals/women-leaders/${id}`;
+  if (lower.includes("future")) return `/juris-index/professionals/future-leaders/${id}`;
+  return `/juris-index/professionals/corporate-elite/${id}`;
+}
 
 const FORMATS = [
   { id: 'linkedin', label: 'LinkedIn Post', resolution: '1200 × 628', width: 1200, height: 628, aspect: '1200/628', icon: Briefcase },
@@ -331,15 +342,24 @@ export function RecognitionShareCardStudio({ defaultDivision = "Law Firm Excelle
     }
   };
 
+  const backHref = getDivisionProfileHref(record.division, record.id);
+
   return (
+    <RecordVaultGate
+      recordId={record.id}
+      recordName={record.name}
+      assetLabel="Recognition Share Card Studio"
+      backHref={backHref}
+    >
+      {({ mode }) => (
     <main className="min-h-screen bg-[#060606] font-sans flex flex-col text-white overflow-hidden">
       
       {/* Top Studio Header */}
       <div className="flex items-center justify-between px-6 lg:px-8 py-4 border-b border-white/[0.07] bg-[#040404] z-50 shrink-0">
         <div className="flex items-center gap-6">
           <button 
-            onClick={() => router.back()}
-            className="group flex items-center gap-2.5 text-[0.6rem] uppercase tracking-[0.22em] text-[#C5A059] hover:text-[#E3CDA4] transition-colors bg-[#C5A059]/[0.06] hover:bg-[#C5A059]/[0.12] border border-[#C5A059]/25 px-3.5 py-2 rounded-[2px]"
+            onClick={() => router.push(backHref)}
+            className="group flex items-center gap-2.5 text-[0.6rem] uppercase tracking-[0.22em] text-[#C5A059] hover:text-[#E3CDA4] transition-colors bg-[#C5A059]/[0.06] hover:bg-[#C5A059]/[0.12] border border-[#C5A059]/25 px-3.5 py-2 rounded-[2px] cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
             Back to Record
@@ -350,9 +370,14 @@ export function RecognitionShareCardStudio({ defaultDivision = "Law Firm Excelle
           </div>
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3">
+          {mode === "admin" && (
+            <span className="inline-flex items-center gap-1.5 text-[0.52rem] text-amber-300 tracking-[0.2em] uppercase bg-amber-500/10 border border-amber-400/35 px-3 py-1.5 rounded-full">
+              Admin Vault Preview
+            </span>
+          )}
           <span className="hidden md:inline-flex items-center gap-2 text-[0.55rem] text-[#C5A059]/80 tracking-[0.2em] uppercase bg-[#C5A059]/[0.06] border border-[#C5A059]/20 px-3 py-1.5 rounded-full">
-            <Sparkles className="w-3 h-3" /> Verified Digital Asset
+            <Sparkles className="w-3 h-3" /> Verified Honouree Asset
           </span>
         </div>
       </div>
@@ -659,5 +684,7 @@ export function RecognitionShareCardStudio({ defaultDivision = "Law Firm Excelle
 
       </div>
     </main>
+      )}
+    </RecordVaultGate>
   );
 }

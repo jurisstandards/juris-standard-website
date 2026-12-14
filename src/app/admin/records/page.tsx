@@ -30,6 +30,7 @@ interface JurisRecord {
   whyThisRecord: string;
   sort_order: number | null;
   is_visible: boolean;
+  linked_user_email?: string | null;
   firmInfo: {
     firm_name?: string;
     designation?: string;
@@ -42,6 +43,7 @@ interface JurisRecord {
     partners?: string;
     lawyers?: string;
     offices?: string;
+    authorized_emails?: string;
   };
   recognitionHistory: { year: string; division: string; category: string }[];
   relatedRecords: { name: string; type: string; id: string }[];
@@ -62,6 +64,7 @@ const EMPTY_RECORD = {
   status: "active",
   whyThisRecord: "",
   practiceAreasStr: "",
+  linked_user_email: "",
   firmInfo: {
     firm_name: "",
     designation: "",
@@ -70,6 +73,7 @@ const EMPTY_RECORD = {
     description: "",
     photo_url: "",
     logo_url: "",
+    authorized_emails: "",
   },
 };
 
@@ -333,7 +337,11 @@ function AdminRecordsInner() {
       badge: `RECOGNISED · ${form.year}`,
       logoType: form.firmInfo.logo_url ? "image" : "text",
       whyThisRecord: form.whyThisRecord,
-      firmInfo: form.firmInfo,
+      linked_user_email: (form.linked_user_email || "").trim() || null,
+      firmInfo: {
+        ...form.firmInfo,
+        authorized_emails: (form.linked_user_email || "").trim(),
+      },
       sort_order: null,
       is_visible: true,
       recognitionHistory: [],
@@ -358,13 +366,16 @@ function AdminRecordsInner() {
   };
 
   const openEditModal = (r: JurisRecord) => {
-    setEditingRecord(structuredClone(r));
+    const cloned = structuredClone(r);
+    cloned.linked_user_email = r.linked_user_email || r.firmInfo?.authorized_emails || "";
+    setEditingRecord(cloned);
     setEditPracticeStr((r.practiceAreas || []).join(", "));
   };
 
   const handleSaveEdit = async () => {
     if (!editingRecord) return;
     setSaving(true);
+    const ownerRule = (editingRecord.linked_user_email || "").trim();
     try {
       const res = await fetch("/api/admin/records", {
         method: "PATCH",
@@ -384,7 +395,11 @@ function AdminRecordsInner() {
             .map((s) => s.trim())
             .filter(Boolean),
           whyThisRecord: editingRecord.whyThisRecord,
-          firmInfo: editingRecord.firmInfo,
+          linked_user_email: ownerRule || null,
+          firmInfo: {
+            ...(editingRecord.firmInfo || {}),
+            authorized_emails: ownerRule,
+          },
         }),
       });
       if (!res.ok) throw new Error(await res.text());
@@ -734,6 +749,21 @@ function AdminRecordsInner() {
               />
             </div>
 
+            <div className="md:col-span-2">
+              <label className={labelClass}>
+                Authorised Vault Owner Email(s) or Domain (Certificate &amp; Share Card Access)
+              </label>
+              <input
+                className={fieldClass}
+                placeholder="e.g. partner@khaitanco.com, media@khaitanco.com or @khaitanco.com"
+                value={form.linked_user_email || ""}
+                onChange={(e) => setForm((f) => ({ ...f, linked_user_email: e.target.value }))}
+              />
+              <p className="text-[10px] text-white/40 mt-1">
+                Only accounts matching this email or @domain (plus Site Admins) can view or download this record&apos;s Official Certificate and Share Card.
+              </p>
+            </div>
+
             <PublicMediaUploadCard
               label="Public Portrait Photograph"
               slot="photo"
@@ -942,6 +972,25 @@ function AdminRecordsInner() {
                 />
               </div>
 
+              <div className="sm:col-span-2">
+                <label className={labelClass}>
+                  Authorised Vault Owner Email(s) or Domain (Certificate &amp; Share Card Access)
+                </label>
+                <input
+                  className={fieldClass}
+                  placeholder="e.g. partner@khaitanco.com or @khaitanco.com"
+                  value={editingRecord.linked_user_email || ""}
+                  onChange={(e) =>
+                    setEditingRecord((prev) =>
+                      prev ? { ...prev, linked_user_email: e.target.value } : null
+                    )
+                  }
+                />
+                <p className="text-[10px] text-white/40 mt-1">
+                  Only users signed in with this email or @domain (plus Site Admins) can view or download this record&apos;s Official Certificate and Share Card.
+                </p>
+              </div>
+
               <PublicMediaUploadCard
                 label="Public Portrait Photograph"
                 slot="photo"
@@ -1069,6 +1118,9 @@ function RecordRow({
           <p className="text-sm text-white font-medium truncate">{r.name}</p>
           <p className="text-[10.5px] font-mono text-white/40 mt-0.5 truncate">
             {r.recognitionId} · {r.location}
+            {(r.linked_user_email || r.firmInfo?.authorized_emails) && (
+              <span className="text-[#C5A059]/85"> · Vault: {r.linked_user_email || r.firmInfo?.authorized_emails}</span>
+            )}
           </p>
         </div>
       </div>

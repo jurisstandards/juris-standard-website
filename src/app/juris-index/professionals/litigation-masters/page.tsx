@@ -14,6 +14,7 @@ import { useCountryStore } from "@/lib/countryStore";
 import { supabase } from "@/lib/supabase";
 import ScrollRow from "@/components/ui/ScrollRow";
 import { DEFAULT_SITE_CONFIG, fetchSiteConfigClient, DivisionLayoutConfig } from "@/lib/siteConfig";
+import { DivisionRecognitionFooterBar } from "@/components/recognition/DivisionRecognitionFooterBar";
 
 interface LitigatorRecord {
   id?: string;
@@ -88,6 +89,19 @@ export default function LitigationMastersTerminal() {
     setLocation("");
     setSelectedCategory("all");
   };
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    const p = sp.get("practice");
+    const loc = sp.get("location");
+    const q = sp.get("q");
+    const cat = sp.get("category");
+    if (p) setPracticeArea(p);
+    if (loc) setLocation(loc);
+    if (q) setSearchQuery(q);
+    if (cat) setSelectedCategory(cat);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -730,13 +744,28 @@ export default function LitigationMastersTerminal() {
                 </h2>
               </div>
 
-              <Link
-                href="/juris-index"
-                className="jf-btn-outline inline-flex items-center gap-3 px-6 py-3 text-[11px] font-semibold uppercase tracking-[0.2em] rounded-[2px] self-start sm:self-auto"
-              >
-                <span>All Divisions</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
+              <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+                {(practiceArea || location || selectedCategory !== "all") && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleReset();
+                      scrollToDirectory();
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-3 border border-[#C5A059]/45 bg-[#C5A059]/10 text-[#E3CDA4] text-[10.5px] font-semibold uppercase tracking-[0.18em] rounded-[2px] hover:bg-[#C5A059]/20 transition-colors cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    <span>Reset Active Filters</span>
+                  </button>
+                )}
+                <Link
+                  href="/juris-index"
+                  className="jf-btn-outline inline-flex items-center gap-3 px-6 py-3 text-[11px] font-semibold uppercase tracking-[0.2em] rounded-[2px]"
+                >
+                  <span>All Divisions</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-0">
@@ -914,88 +943,22 @@ export default function LitigationMastersTerminal() {
           </div>
 
           {/* ROW 3: OFFICIAL DIGITAL RECOGNITION */}
-          <div className="p-8 md:p-10 lg:px-12 lg:py-9 bg-[#040404]">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8">
-              <div className="flex flex-col gap-2">
-                <span className="text-[10px] font-bold tracking-[0.26em] text-[#C5A059] uppercase">
-                  Official Digital Recognition
-                </span>
-                <h2 className="text-lg md:text-xl font-serif tracking-wide text-white uppercase">
-                  The Juris Standard Index™
-                </h2>
-                <p className="text-xs text-white/50 tracking-wide">
-                  A mark of institutional trust. Select any counsel above to access their certificate, verification QR and share card.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 shrink-0">
-                {[
-                  {
-                    icon: ShieldCheck,
-                    label: "Verify",
-                    action: () => {
-                      if (firstLiveRecord?.id) {
-                        router.push(`/juris-index/professionals/litigation-masters/${firstLiveRecord.id}`);
-                      } else {
-                        showToast("Select any litigator profile above to verify their official record.");
-                      }
-                    },
-                  },
-                  {
-                    icon: Share2,
-                    label: "Share Card",
-                    action: () => {
-                      if (firstLiveRecord?.id) {
-                        router.push(`/juris-index/professionals/litigation-masters/${firstLiveRecord.id}/share`);
-                      } else {
-                        navigator.clipboard?.writeText(window.location.href);
-                        showToast("Directory link copied to clipboard.");
-                      }
-                    },
-                  },
-                  {
-                    icon: FileText,
-                    label: "Certificate",
-                    action: () => {
-                      if (firstLiveRecord?.id) {
-                        router.push(`/juris-index/professionals/litigation-masters/${firstLiveRecord.id}/certificate`);
-                      } else {
-                        showToast("Open a counsel profile to download their official certificate.");
-                      }
-                    },
-                  },
-                  {
-                    icon: Code2,
-                    label: "Copy Link",
-                    action: () => {
-                      navigator.clipboard?.writeText(window.location.href);
-                      showToast("Index URL copied to clipboard.");
-                    },
-                  },
-                  {
-                    icon: QrCode,
-                    label: "Apply Now",
-                    action: () => router.push("/enter-the-index"),
-                  },
-                ].map((item) => (
-                  <button
-                    key={item.label}
-                    type="button"
-                    onClick={item.action}
-                    className="flex flex-col items-center justify-center gap-2.5 px-5 py-4 rounded-[2px] bg-white/[0.02] border border-white/[0.07] hover:border-[#C5A059]/45 hover:bg-[#C5A059]/[0.06] cursor-pointer group transition-all"
-                  >
-                    <item.icon
-                      className="w-5 h-5 text-[#C5A059]/80 group-hover:text-[#E3CDA4] transition-colors"
-                      strokeWidth={1.4}
-                    />
-                    <span className="text-[10px] text-white/60 tracking-[0.16em] uppercase group-hover:text-white transition-colors whitespace-nowrap">
-                      {item.label}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
+          <DivisionRecognitionFooterBar
+            divisionName="Litigation Masters™"
+            divisionHref="/juris-index/professionals/litigation-masters"
+            entityLabelSingular="litigation counsel"
+            submitLabel="Apply Now"
+            items={dynamicLawyers.map((l: any) => ({
+              id: l.id,
+              name: l.name,
+              recognitionId: l.recognitionId || "",
+              category: l.category || l.firmInfo?.designation || "Litigation Masters™",
+              location: l.location || "",
+              year: l.year || "2027",
+              href: `/juris-index/professionals/litigation-masters/${l.id}`,
+            }))}
+            onToast={showToast}
+          />
         </div>
       </section>
 
