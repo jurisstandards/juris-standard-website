@@ -1,7 +1,7 @@
 import { useSubmissionStore, Track } from "@/lib/submissionStore";
 import { motion } from "framer-motion";
 import {
-  CheckCircle,
+  Check,
   Edit2,
   ShieldCheck,
   ChevronRight,
@@ -16,6 +16,8 @@ import {
   Lock,
   Award,
   Clock,
+  MapPin,
+  Scale,
 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -34,10 +36,20 @@ export function ReviewSubmission() {
     setStage,
     isNavigatingBack,
   } = useSubmissionStore();
+
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [declarationAccepted, setDeclarationAccepted] = useState(false);
+  const [confirmAccuracy, setConfirmAccuracy] = useState(false);
+  const [confirmEditorialReview, setConfirmEditorialReview] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const router = useRouter();
+
+  const declarationAccepted = confirmAccuracy && confirmEditorialReview;
+
+  const toggleAllDeclarations = () => {
+    const next = !declarationAccepted;
+    setConfirmAccuracy(next);
+    setConfirmEditorialReview(next);
+  };
 
   const handleSubmit = async () => {
     if (!declarationAccepted) return;
@@ -45,7 +57,6 @@ export function ReviewSubmission() {
     setSubmitError(null);
 
     try {
-      // Check auth
       const {
         data: { session },
       } = await supabase.auth.getSession();
@@ -69,9 +80,7 @@ export function ReviewSubmission() {
         applying_for_division = "Legal Innovation Excellence™";
       }
 
-      // Build payload
       const payload = {
-        // Firm identity
         firm_name:
           profileData.identity.firmName ||
           profileData.identity.orgName ||
@@ -94,7 +103,6 @@ export function ReviewSubmission() {
           profileData.presence.website ||
           profileData.presence.firmProfile ||
           "",
-        // Practice — use the checked areas from ProgrammeSelection step
         practice_areas:
           selectedPracticeAreas.length > 0
             ? selectedPracticeAreas
@@ -111,7 +119,6 @@ export function ReviewSubmission() {
         num_partners: "",
         num_lawyers: "",
         offices: profileData.practice.officeLocations || "",
-        // About
         about_firm:
           profileData.biography.firmHistory ||
           profileData.biography.bio ||
@@ -127,7 +134,6 @@ export function ReviewSubmission() {
           profileData.practice.primaryInnovationArea ||
           "",
         applying_for_division,
-        // Contact
         contact_name:
           profileData.identity.managingPartner ||
           profileData.identity.fullName ||
@@ -139,7 +145,6 @@ export function ReviewSubmission() {
         contact_designation:
           profileData.identity.designation ||
           (selectedTrack === "law_firm_excellence" ? "Managing Partner" : ""),
-        // Clean documents metadata (strip client-only base64 previewUrl before saving to DB)
         documents: Object.fromEntries(
           Object.entries(uploadedFiles ?? {}).map(([k, v]) => {
             const { previewUrl: _p, ...cleanFile } = v || ({} as any);
@@ -197,7 +202,7 @@ export function ReviewSubmission() {
       case "legal_innovation":
         return "Legal Innovation Excellence™";
       default:
-        return "Not Selected";
+        return "Official Division";
     }
   };
 
@@ -211,37 +216,28 @@ export function ReviewSubmission() {
     return profileData.identity.fullName || "Unnamed Applicant";
   };
 
-  const getApplicantSubtitle = () => {
+  const getLocationLabel = () => {
     const city = profileData.identity.hqCity || profileData.identity.city;
     const country = profileData.identity.country || profileData.identity.hqCountry;
-    const loc = [city, country].filter(Boolean).join(", ");
+    return [city, country].filter(Boolean).join(", ");
+  };
+
+  const getApplicantSubtitle = () => {
     if (selectedTrack === "law_firm_excellence") {
-      return [
-        profileData.identity.managingPartner
-          ? `Managing Partner: ${profileData.identity.managingPartner}`
-          : null,
-        loc,
-      ]
-        .filter(Boolean)
-        .join(" · ");
+      return profileData.identity.managingPartner
+        ? `Managing Partner: ${profileData.identity.managingPartner}`
+        : "Institutional Practice";
     }
     if (selectedTrack === "legal_innovation") {
-      return [
-        profileData.identity.founderCeo
-          ? `Lead: ${profileData.identity.founderCeo}`
-          : null,
-        loc,
-      ]
-        .filter(Boolean)
-        .join(" · ");
+      return profileData.identity.founderCeo
+        ? `Lead: ${profileData.identity.founderCeo}`
+        : "Legal Technology & Innovation";
     }
-    return [
-      profileData.identity.designation,
-      profileData.identity.organization,
-      loc,
-    ]
-      .filter(Boolean)
-      .join(" · ");
+    return (
+      [profileData.identity.designation, profileData.identity.organization]
+        .filter(Boolean)
+        .join(" · ") || "Legal Practitioner"
+    );
   };
 
   const displayPracticeAreas =
@@ -390,6 +386,14 @@ export function ReviewSubmission() {
   const isFirmOrOrgTrack =
     selectedTrack === "law_firm_excellence" ||
     selectedTrack === "legal_innovation";
+
+  const heroPreviewImage = isFirmOrOrgTrack
+    ? fileFor("logo")?.previewUrl || fileFor("photo")?.previewUrl
+    : fileFor("photo")?.previewUrl || fileFor("logo")?.previewUrl;
+  const heroPreviewIsLogo = isFirmOrOrgTrack
+    ? Boolean(fileFor("logo")?.previewUrl)
+    : !fileFor("photo")?.previewUrl && Boolean(fileFor("logo")?.previewUrl);
+
   const documentItems = isFirmOrOrgTrack
     ? [
         {
@@ -482,510 +486,653 @@ export function ReviewSubmission() {
     profileData.biography.companyInnovation ||
     "";
 
+  const readinessItems = [
+    {
+      label: "Recognition Division Selected",
+      done: !!selectedTrack,
+    },
+    {
+      label: "Practice Scope & Specialisations",
+      done: displayPracticeAreas.length > 0,
+    },
+    {
+      label: "Identity & Contact Particulars",
+      done: !!(
+        profileData.identity.email &&
+        (profileData.identity.firmName ||
+          profileData.identity.orgName ||
+          profileData.identity.fullName)
+      ),
+    },
+    {
+      label: "Primary Visual & Supporting Files",
+      done: isFirmOrOrgTrack
+        ? !!(fileFor("logo") || fileFor("photo"))
+        : !!(fileFor("photo") && fileFor("cv")),
+    },
+  ];
+  const readyCount = readinessItems.filter((r) => r.done).length;
+
   return (
-    <div className="min-h-screen pt-24 pb-10 px-6 lg:px-10 xl:px-14 relative z-10 flex flex-col justify-center w-full max-w-[1480px] mx-auto">
-      {/* ── TOP HEADER BAR ─────────────────────────────────── */}
+    <div className="min-h-screen pt-24 md:pt-28 pb-14 px-6 lg:px-10 xl:px-14 relative z-10 flex flex-col justify-center w-full max-w-[1440px] mx-auto">
+      {/* ════════════════════════════════════════════════════════════════
+          ARCHITECTURAL MASTHEAD HEADER
+      ════════════════════════════════════════════════════════════════ */}
       <motion.div
         initial={isNavigatingBack ? false : { opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25 }}
-        className="flex flex-col md:flex-row md:items-end justify-between mb-6 pb-5 border-b border-white/10 gap-4"
+        className="flex flex-col lg:flex-row lg:items-end justify-between mb-7 pb-6 border-b border-[#C5A059]/20 gap-5"
       >
         <div>
-          <div className="flex items-center gap-3 mb-2">
-            <div className="w-6 h-[1px] bg-gold-400 shadow-[0_0_8px_rgba(212,175,55,0.8)]" />
-            <span className="text-gold-400 text-[0.6rem] font-semibold uppercase tracking-[0.3em]">
-              Step 04 of 04 · Final Editorial Verification
+          <div className="flex flex-wrap items-center gap-3 mb-3">
+            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-[2px] bg-[#C5A059]/12 border border-[#C5A059]/35 text-[10px] font-bold uppercase tracking-[0.24em] text-[#E3CDA4]">
+              Step 04 / 04
+            </span>
+            <span className="hidden sm:inline-block w-5 h-[1px] bg-[#C5A059]/45" />
+            <span className="text-[10.5px] uppercase tracking-[0.26em] text-[#C5A059] font-semibold">
+              Official Dossier Inspection &amp; Declaration
             </span>
           </div>
-          <h2 className="text-2xl md:text-3xl lg:text-[2.2rem] font-serif text-white uppercase tracking-wide font-light drop-shadow-md leading-tight">
-            Review &amp; Submit Dossier
+
+          <h2 className="font-[family-name:var(--font-display-serif)] text-2xl sm:text-3xl lg:text-[2.35rem] text-[#FFFFF0] uppercase tracking-[0.05em] font-medium leading-tight">
+            Review &amp;{" "}
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#DFC286] via-[#FFF4D6] to-[#B69049]">
+              Authorise Dossier
+            </span>
           </h2>
-          <p className="text-neutral-400 text-xs md:text-[0.8rem] font-light mt-1 max-w-2xl">
-            Verify all credentials, practice designations, and supporting records below before transmitting your dossier to the Editorial Board.
+
+          <p className="font-[family-name:var(--font-editorial-serif)] italic text-base sm:text-lg text-[#E3CDA4]/85 mt-1.5 max-w-2xl">
+            Inspect your registry preview, verify every submitted credential, and execute the formal declaration below.
           </p>
         </div>
 
-        <div className="flex items-center gap-3 self-start md:self-auto">
+        <div className="flex flex-wrap items-center gap-3 self-start lg:self-auto">
           <button
-            onClick={() => setStage("editorial_profile")}
-            className="group inline-flex items-center gap-2 px-4 py-2.5 rounded-sm bg-white/[0.03] hover:bg-gold-500/10 border border-white/10 hover:border-gold-500/35 text-neutral-300 hover:text-gold-300 transition-all text-[0.6rem] uppercase tracking-[0.2em] font-semibold cursor-pointer"
+            type="button"
+            onClick={() => setStage("track_selection")}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[2px] bg-white/[0.02] hover:bg-white/[0.06] border border-white/12 hover:border-[#C5A059]/40 text-[10px] uppercase tracking-[0.2em] text-white/70 hover:text-[#E3CDA4] transition-colors cursor-pointer"
           >
-            <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform text-gold-400/80" />
-            Edit Dossier
+            <Edit2 className="w-3 h-3 text-[#C5A059]" />
+            <span>Change Division</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStage("editorial_profile")}
+            className="jf-btn-outline group inline-flex items-center gap-2 px-5 py-2.5 rounded-[2px] text-[10px] uppercase tracking-[0.2em] font-semibold"
+          >
+            <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform text-[#C5A059]" />
+            <span>Edit Dossier Fields</span>
           </button>
         </div>
       </motion.div>
 
-      {/* ── MAIN 12-COLUMN EXECUTIVE GRID (Full Space Utilization) ────────────── */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start w-full">
-        {/* ── LEFT 8 COLUMNS: Connected Dossier Inspection Sheet ── */}
+      {/* ════════════════════════════════════════════════════════════════
+          12-COLUMN ARCHITECTURAL SPLIT:
+          LEFT (7 Cols): Live Registry Card Preview + Complete Dossier Sheet
+          RIGHT (5 Cols): Official Declaration Ledger & Final Submit Console
+      ════════════════════════════════════════════════════════════════ */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-7 items-start w-full">
+        {/* ── LEFT 7 COLUMNS: Live Registry Card Preview & Dossier Particulars ── */}
         <motion.div
-          initial={isNavigatingBack ? false : { opacity: 0, y: 15 }}
+          initial={isNavigatingBack ? false : { opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35 }}
-          className="xl:col-span-8 rounded-xl bg-[#0b0b0b]/90 backdrop-blur-2xl border border-white/10 shadow-[0_25px_60px_rgba(0,0,0,0.75)] overflow-hidden"
+          className="xl:col-span-7 flex flex-col gap-5"
         >
-          {/* Top Metallic Gold Accent Bar */}
-          <div className="w-full h-[2px] bg-gradient-to-r from-transparent via-gold-500/60 to-transparent" />
+          {/* 1. LIVE PUBLIC REGISTRY CARD PREVIEW VITRINE */}
+          <div className="relative rounded-[3px] bg-gradient-to-b from-[#100d08]/95 via-[#080807]/95 to-[#050505]/95 border border-[#C5A059]/35 shadow-[0_24px_70px_rgba(0,0,0,0.85)] overflow-hidden p-5 sm:p-6">
+            <div className="absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#E3CDA4]/75 to-transparent pointer-events-none" />
+            <span className="absolute top-2.5 left-2.5 w-3 h-3 border-t border-l border-[#C5A059]/65 pointer-events-none" />
+            <span className="absolute top-2.5 right-2.5 w-3 h-3 border-t border-r border-[#C5A059]/65 pointer-events-none" />
+            <span className="absolute bottom-2.5 left-2.5 w-3 h-3 border-b border-l border-[#C5A059]/65 pointer-events-none" />
+            <span className="absolute bottom-2.5 right-2.5 w-3 h-3 border-b border-r border-[#C5A059]/65 pointer-events-none" />
 
-          {/* 1. Candidate / Institution Summary Banner */}
-          <div className="p-5 lg:px-7 lg:py-5 border-b border-white/[0.08] bg-gradient-to-r from-gold-500/[0.06] via-white/[0.015] to-transparent flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-lg bg-gradient-to-b from-[#1d1910] to-[#0d0d0d] border border-gold-500/30 flex items-center justify-center shadow-[0_0_20px_rgba(212,175,55,0.12)] flex-shrink-0">
-                {selectedTrack === "law_firm_excellence" ? (
-                  <Building2 className="w-5 h-5 text-gold-400" strokeWidth={1.5} />
+            <div className="flex items-center justify-between pb-3.5 mb-4 border-b border-white/[0.08]">
+              <span className="inline-flex items-center gap-2 text-[9.5px] font-semibold uppercase tracking-[0.24em] text-[#C5A059]">
+                <Sparkles className="w-3 h-3" />
+                Live Registry Card Preview
+              </span>
+              <span className="px-2.5 py-0.5 rounded-[2px] bg-[#C5A059]/14 border border-[#C5A059]/35 text-[9.5px] font-semibold uppercase tracking-[0.2em] text-[#E3CDA4]">
+                {getTrackName()}
+              </span>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
+              {/* Portrait / Official Logo Frame */}
+              <div
+                className={cn(
+                  "rounded-[2px] border border-[#C5A059]/40 bg-[#060606] flex items-center justify-center overflow-hidden shrink-0 shadow-[0_12px_30px_rgba(0,0,0,0.8)]",
+                  isFirmOrOrgTrack ? "w-24 h-24 p-2.5" : "w-20 h-24"
+                )}
+              >
+                {heroPreviewImage ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={heroPreviewImage}
+                    alt={getApplicantTitle()}
+                    className={
+                      heroPreviewIsLogo
+                        ? "max-w-full max-h-full object-contain"
+                        : "w-full h-full object-cover object-top"
+                    }
+                  />
+                ) : selectedTrack === "law_firm_excellence" ? (
+                  <Building2 className="w-7 h-7 text-[#C5A059]/80" strokeWidth={1.4} />
                 ) : selectedTrack === "legal_innovation" ? (
-                  <Sparkles className="w-5 h-5 text-gold-400" strokeWidth={1.5} />
+                  <Sparkles className="w-7 h-7 text-[#C5A059]/80" strokeWidth={1.4} />
                 ) : (
-                  <UserCheck className="w-5 h-5 text-gold-400" strokeWidth={1.5} />
+                  <UserCheck className="w-7 h-7 text-[#C5A059]/80" strokeWidth={1.4} />
                 )}
               </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2 mb-1">
-                  <span className="text-[0.55rem] uppercase tracking-[0.24em] px-2.5 py-0.5 rounded-full bg-gold-500/15 border border-gold-500/30 text-gold-300 font-semibold">
-                    {getTrackName()}
+
+              {/* Card Text Identity */}
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2.5 mb-1">
+                  <span className="text-[9.5px] uppercase tracking-[0.22em] text-[#C5A059]/90 font-semibold">
+                    Candidate Dossier · 2027 Edition
                   </span>
-                  <span className="text-[0.55rem] uppercase tracking-[0.2em] text-neutral-400">
-                    2026 Editorial Cycle
-                  </span>
+                  {getLocationLabel() && (
+                    <span className="inline-flex items-center gap-1 text-[10px] text-white/55">
+                      <MapPin className="w-3 h-3 text-[#C5A059]/80" />
+                      {getLocationLabel()}
+                    </span>
+                  )}
                 </div>
-                <h3 className="text-lg lg:text-xl font-serif text-white tracking-wide">
+
+                <h3 className="font-[family-name:var(--font-display-serif)] text-xl sm:text-2xl text-[#FFFFF0] tracking-[0.03em] leading-snug">
                   {getApplicantTitle()}
                 </h3>
-                {getApplicantSubtitle() && (
-                  <p className="text-neutral-400 text-xs font-light mt-0.5">
-                    {getApplicantSubtitle()}
-                  </p>
-                )}
-              </div>
-            </div>
 
-            <div className="flex items-center gap-2 self-start sm:self-center">
-              <button
-                onClick={() => setStage("track_selection")}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 hover:border-gold-500/30 text-[0.55rem] uppercase tracking-[0.2em] text-neutral-300 hover:text-gold-300 transition-colors cursor-pointer"
-              >
-                <Edit2 className="w-2.5 h-2.5 text-gold-400" />
-                Change Track
-              </button>
-            </div>
-          </div>
+                <p className="text-xs sm:text-[13px] text-[#E3CDA4]/80 font-light mt-1">
+                  {getApplicantSubtitle()}
+                </p>
 
-          {/* 2. Connected 2x2 Dossier Quadrants (Zero Empty Holes) */}
-          <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-white/[0.07]">
-            {/* Quadrant 01: Identity & Credentials */}
-            <div className="p-5 lg:p-6 border-b border-white/[0.07]">
-              <div className="flex items-center justify-between mb-4 pb-2.5 border-b border-white/[0.06]">
-                <div className="flex items-center gap-2">
-                  <UserCheck className="w-3.5 h-3.5 text-gold-400" />
-                  <h4 className="text-[0.68rem] uppercase tracking-[0.22em] text-gold-400 font-semibold">
-                    01 · Identity &amp; Credentials
-                  </h4>
-                </div>
-                <button
-                  onClick={() => setStage("editorial_profile")}
-                  className="text-[0.55rem] uppercase tracking-widest text-white/35 hover:text-gold-400 transition-colors cursor-pointer"
-                >
-                  Edit
-                </button>
-              </div>
-              <div className="grid grid-cols-2 gap-x-4 gap-y-3">
-                {identityRows.map((row, idx) => (
-                  <div
-                    key={idx}
-                    className={cn(
-                      identityRows.length % 2 === 1 &&
-                        idx === identityRows.length - 1
-                        ? "col-span-2"
-                        : ""
-                    )}
-                  >
-                    <span className="text-[0.52rem] uppercase tracking-[0.18em] text-neutral-500 block mb-0.5">
-                      {row.label}
-                    </span>
-                    <span className="text-neutral-100 text-xs font-medium break-words">
-                      {row.value}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Quadrant 02: Practice & Institutional Scope */}
-            <div className="p-5 lg:p-6 border-b border-white/[0.07]">
-              <div className="flex items-center justify-between mb-4 pb-2.5 border-b border-white/[0.06]">
-                <div className="flex items-center gap-2">
-                  <Briefcase className="w-3.5 h-3.5 text-gold-400" />
-                  <h4 className="text-[0.68rem] uppercase tracking-[0.22em] text-gold-400 font-semibold">
-                    02 · Practice &amp; Market Scope
-                  </h4>
-                </div>
-                <button
-                  onClick={() => setStage("editorial_profile")}
-                  className="text-[0.55rem] uppercase tracking-widest text-white/35 hover:text-gold-400 transition-colors cursor-pointer"
-                >
-                  Edit
-                </button>
-              </div>
-              <div className="grid grid-cols-2 gap-x-4 gap-y-3">
-                {practiceRows.map((row, idx) => (
-                  <div
-                    key={idx}
-                    className={cn(idx === 0 ? "col-span-2" : "")}
-                  >
-                    <span className="text-[0.52rem] uppercase tracking-[0.18em] text-neutral-500 block mb-0.5">
-                      {row.label}
-                    </span>
-                    <span className="text-neutral-100 text-xs font-medium break-words">
-                      {row.value}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Quadrant 03: Designated Practice Areas (From Step 2) */}
-            <div className="p-5 lg:p-6">
-              <div className="flex items-center justify-between mb-4 pb-2.5 border-b border-white/[0.06]">
-                <div className="flex items-center gap-2">
-                  <Award className="w-3.5 h-3.5 text-gold-400" />
-                  <h4 className="text-[0.68rem] uppercase tracking-[0.22em] text-gold-400 font-semibold">
-                    03 · Selected Practice Areas
-                  </h4>
-                </div>
-                <button
-                  onClick={() => setStage("programme_selection")}
-                  className="text-[0.55rem] uppercase tracking-widest text-white/35 hover:text-gold-400 transition-colors cursor-pointer"
-                >
-                  Modify
-                </button>
-              </div>
-
-              {primaryPracticeArea && (
-                <div className="mb-3">
-                  <span className="text-[0.52rem] uppercase tracking-[0.18em] text-neutral-500 block mb-1">
-                    Primary Designated Area
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-gold-500/15 border border-gold-500/35 text-gold-300 text-[0.68rem] font-medium">
-                    <Sparkles className="w-3 h-3 text-gold-400" />
-                    {primaryPracticeArea === "Other" && otherPracticeArea
-                      ? `Other (${otherPracticeArea})`
-                      : primaryPracticeArea}
-                  </span>
-                </div>
-              )}
-
-              <div>
-                <span className="text-[0.52rem] uppercase tracking-[0.18em] text-neutral-500 block mb-1.5">
-                  Submitted Specialisations ({displayPracticeAreas.length || 0})
-                </span>
-                {displayPracticeAreas.length > 0 ? (
-                  <div className="flex flex-wrap gap-1.5">
-                    {displayPracticeAreas.map((area, i) => (
+                {displayPracticeAreas.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mt-3">
+                    {displayPracticeAreas.slice(0, 4).map((area, idx) => (
                       <span
-                        key={i}
-                        className="px-2.5 py-1 rounded bg-white/[0.04] border border-white/10 text-neutral-200 text-[0.65rem] font-light"
+                        key={idx}
+                        className="px-2.5 py-0.5 rounded-[2px] bg-white/[0.04] border border-white/10 text-[10px] text-white/75 tracking-wide"
                       >
                         {area}
                       </span>
                     ))}
+                    {displayPracticeAreas.length > 4 && (
+                      <span className="px-2 py-0.5 rounded-[2px] bg-[#C5A059]/10 border border-[#C5A059]/30 text-[10px] text-[#E3CDA4]">
+                        +{displayPracticeAreas.length - 4} more
+                      </span>
+                    )}
                   </div>
-                ) : (
-                  <span className="text-neutral-500 text-xs italic">
-                    No practice areas specified
-                  </span>
                 )}
-              </div>
-            </div>
-
-            {/* Quadrant 04: Editorial Biography & Official Presence */}
-            <div className="p-5 lg:p-6">
-              <div className="flex items-center justify-between mb-4 pb-2.5 border-b border-white/[0.06]">
-                <div className="flex items-center gap-2">
-                  <Globe className="w-3.5 h-3.5 text-gold-400" />
-                  <h4 className="text-[0.68rem] uppercase tracking-[0.22em] text-gold-400 font-semibold">
-                    04 · Biography &amp; Presence
-                  </h4>
-                </div>
-                <button
-                  onClick={() => setStage("editorial_profile")}
-                  className="text-[0.55rem] uppercase tracking-widest text-white/35 hover:text-gold-400 transition-colors cursor-pointer"
-                >
-                  Edit
-                </button>
-              </div>
-
-              <div className="space-y-3">
-                <div>
-                  <span className="text-[0.52rem] uppercase tracking-[0.18em] text-neutral-500 block mb-0.5">
-                    Editorial Narrative
-                  </span>
-                  <p className="text-neutral-300 text-xs font-light line-clamp-2 leading-relaxed">
-                    {bioText || "No editorial biography provided (Optional)."}
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3 pt-1">
-                  <div>
-                    <span className="text-[0.52rem] uppercase tracking-[0.18em] text-neutral-500 block mb-0.5">
-                      Official Website
-                    </span>
-                    <span className="text-neutral-200 text-xs font-medium truncate block">
-                      {profileData.presence.website || "—"}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[0.52rem] uppercase tracking-[0.18em] text-neutral-500 block mb-0.5">
-                      LinkedIn / Publications
-                    </span>
-                    <span className="text-neutral-200 text-xs font-medium truncate block">
-                      {profileData.presence.linkedin ||
-                        profileData.presence.publications ||
-                        "—"}
-                    </span>
-                  </div>
-                </div>
               </div>
             </div>
           </div>
 
-          {/* 3. Bottom Horizontal Strip: Uploaded Supporting Documents */}
-          <div className="p-5 lg:px-7 lg:py-5 border-t border-white/[0.08] bg-[#070707]/80">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <FileText className="w-3.5 h-3.5 text-gold-400" />
-                <h4 className="text-[0.65rem] uppercase tracking-[0.24em] text-gold-400 font-semibold">
-                  Supporting Documentation Vault
-                </h4>
-              </div>
-              <span className="text-[0.55rem] uppercase tracking-[0.2em] text-neutral-400">
-                {documentItems.filter((d) => d.uploaded).length} of{" "}
-                {documentItems.length} Attached
-              </span>
-            </div>
+          {/* 2. STRUCTURED ARCHIVAL DOSSIER INSPECTION SHEET */}
+          <div className="relative rounded-[3px] bg-[#080808]/95 border border-white/10 shadow-[0_24px_60px_rgba(0,0,0,0.8)] overflow-hidden">
+            <div className="w-full h-[1px] bg-gradient-to-r from-transparent via-[#C5A059]/50 to-transparent" />
 
-            <div
-              className={cn(
-                "grid grid-cols-1 sm:grid-cols-2 gap-2.5",
-                documentItems.length === 3
-                  ? "lg:grid-cols-3"
-                  : "lg:grid-cols-4"
-              )}
-            >
-              {documentItems.map((doc, idx) => (
-                <div
-                  key={idx}
-                  className={cn(
-                    "flex items-center gap-3 px-3.5 py-2.5 rounded-lg border transition-all",
-                    doc.uploaded
-                      ? "bg-gold-500/[0.08] border-gold-500/30 shadow-[0_0_15px_rgba(212,175,55,0.06)]"
-                      : "bg-white/[0.02] border-white/[0.07]"
-                  )}
-                >
-                  {doc.uploaded && doc.previewUrl ? (
-                    <div className="w-9 h-9 rounded border border-gold-500/35 bg-[#050505] overflow-hidden flex items-center justify-center flex-shrink-0 p-0.5">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={doc.previewUrl}
-                        alt={doc.label}
-                        className={
-                          doc.isLogo
-                            ? "max-w-full max-h-full object-contain"
-                            : "w-full h-full object-cover"
-                        }
-                      />
-                    </div>
-                  ) : doc.uploaded ? (
-                    <CheckCircle2 className="w-4 h-4 text-gold-400 flex-shrink-0" />
-                  ) : (
-                    <Clock className="w-4 h-4 text-neutral-500 flex-shrink-0" />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <span className="text-[0.68rem] text-white font-medium block truncate">
-                      {doc.label}
-                    </span>
-                    <span
+            <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-white/[0.07]">
+              {/* Section I: Identity */}
+              <div className="p-5 lg:p-6 border-b border-white/[0.07]">
+                <div className="flex items-center justify-between mb-4 pb-2.5 border-b border-white/[0.06]">
+                  <div className="flex items-center gap-2">
+                    <UserCheck className="w-3.5 h-3.5 text-[#C5A059]" />
+                    <h4 className="text-[10.5px] uppercase tracking-[0.22em] text-[#E3CDA4] font-semibold">
+                      I · Identity &amp; Credentials
+                    </h4>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setStage("editorial_profile")}
+                    className="text-[9.5px] uppercase tracking-[0.18em] text-white/40 hover:text-[#C5A059] transition-colors cursor-pointer"
+                  >
+                    Modify
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+                  {identityRows.map((row, idx) => (
+                    <div
+                      key={idx}
                       className={cn(
-                        "text-[0.52rem] uppercase tracking-[0.18em] block",
-                        doc.uploaded
-                          ? "text-gold-300 font-semibold"
-                          : doc.required
-                            ? "text-amber-400/80"
-                            : "text-neutral-500"
+                        identityRows.length % 2 === 1 &&
+                          idx === identityRows.length - 1
+                          ? "col-span-2"
+                          : ""
                       )}
                     >
-                      {doc.uploaded
-                        ? doc.name || "Verified & Attached"
-                        : doc.required
-                          ? "Required"
-                          : "Optional · Not Attached"}
+                      <span className="text-[9px] uppercase tracking-[0.18em] text-white/40 block mb-0.5">
+                        {row.label}
+                      </span>
+                      <span className="text-white/90 text-xs font-medium break-words">
+                        {row.value}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Section II: Practice */}
+              <div className="p-5 lg:p-6 border-b border-white/[0.07]">
+                <div className="flex items-center justify-between mb-4 pb-2.5 border-b border-white/[0.06]">
+                  <div className="flex items-center gap-2">
+                    <Briefcase className="w-3.5 h-3.5 text-[#C5A059]" />
+                    <h4 className="text-[10.5px] uppercase tracking-[0.22em] text-[#E3CDA4] font-semibold">
+                      II · Practice &amp; Scope
+                    </h4>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setStage("editorial_profile")}
+                    className="text-[9.5px] uppercase tracking-[0.18em] text-white/40 hover:text-[#C5A059] transition-colors cursor-pointer"
+                  >
+                    Modify
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+                  {practiceRows.map((row, idx) => (
+                    <div key={idx} className={cn(idx === 0 ? "col-span-2" : "")}>
+                      <span className="text-[9px] uppercase tracking-[0.18em] text-white/40 block mb-0.5">
+                        {row.label}
+                      </span>
+                      <span className="text-white/90 text-xs font-medium break-words">
+                        {row.value}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Section III: Designated Practice Areas */}
+              <div className="p-5 lg:p-6">
+                <div className="flex items-center justify-between mb-4 pb-2.5 border-b border-white/[0.06]">
+                  <div className="flex items-center gap-2">
+                    <Award className="w-3.5 h-3.5 text-[#C5A059]" />
+                    <h4 className="text-[10.5px] uppercase tracking-[0.22em] text-[#E3CDA4] font-semibold">
+                      III · Designated Specialisations
+                    </h4>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setStage("programme_selection")}
+                    className="text-[9.5px] uppercase tracking-[0.18em] text-white/40 hover:text-[#C5A059] transition-colors cursor-pointer"
+                  >
+                    Modify
+                  </button>
+                </div>
+
+                {primaryPracticeArea && (
+                  <div className="mb-3">
+                    <span className="text-[9px] uppercase tracking-[0.18em] text-white/40 block mb-1">
+                      Primary Practice Focus
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] bg-[#C5A059]/14 border border-[#C5A059]/40 text-[#E3CDA4] text-[11px] font-medium">
+                      <Sparkles className="w-3 h-3 text-[#C5A059]" />
+                      {primaryPracticeArea === "Other" && otherPracticeArea
+                        ? `Other (${otherPracticeArea})`
+                        : primaryPracticeArea}
                     </span>
                   </div>
+                )}
+
+                <div>
+                  <span className="text-[9px] uppercase tracking-[0.18em] text-white/40 block mb-1.5">
+                    Selected Areas ({displayPracticeAreas.length || 0})
+                  </span>
+                  {displayPracticeAreas.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {displayPracticeAreas.map((area, i) => (
+                        <span
+                          key={i}
+                          className="px-2.5 py-1 rounded-[2px] bg-white/[0.03] border border-white/10 text-white/80 text-[11px] font-light"
+                        >
+                          {area}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <span className="text-white/35 text-xs italic">
+                      No practice areas specified
+                    </span>
+                  )}
                 </div>
-              ))}
+              </div>
+
+              {/* Section IV: Biography & Presence */}
+              <div className="p-5 lg:p-6">
+                <div className="flex items-center justify-between mb-4 pb-2.5 border-b border-white/[0.06]">
+                  <div className="flex items-center gap-2">
+                    <Globe className="w-3.5 h-3.5 text-[#C5A059]" />
+                    <h4 className="text-[10.5px] uppercase tracking-[0.22em] text-[#E3CDA4] font-semibold">
+                      IV · Narrative &amp; Presence
+                    </h4>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setStage("editorial_profile")}
+                    className="text-[9.5px] uppercase tracking-[0.18em] text-white/40 hover:text-[#C5A059] transition-colors cursor-pointer"
+                  >
+                    Modify
+                  </button>
+                </div>
+
+                <div className="space-y-3">
+                  <div>
+                    <span className="text-[9px] uppercase tracking-[0.18em] text-white/40 block mb-0.5">
+                      Editorial Overview
+                    </span>
+                    <p className="text-white/75 text-xs font-light line-clamp-3 leading-relaxed">
+                      {bioText || "No editorial biography provided (Optional)."}
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 pt-1">
+                    <div>
+                      <span className="text-[9px] uppercase tracking-[0.18em] text-white/40 block mb-0.5">
+                        Official Website
+                      </span>
+                      <span className="text-white/85 text-xs font-medium truncate block">
+                        {profileData.presence.website || "—"}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[9px] uppercase tracking-[0.18em] text-white/40 block mb-0.5">
+                        LinkedIn / Publications
+                      </span>
+                      <span className="text-white/85 text-xs font-medium truncate block">
+                        {profileData.presence.linkedin ||
+                          profileData.presence.publications ||
+                          "—"}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Section V: Supporting Documentation Vault */}
+            <div className="p-5 lg:px-6 lg:py-5 border-t border-white/[0.08] bg-[#050505]/90">
+              <div className="flex items-center justify-between mb-3.5">
+                <div className="flex items-center gap-2">
+                  <FileText className="w-3.5 h-3.5 text-[#C5A059]" />
+                  <h4 className="text-[10.5px] uppercase tracking-[0.22em] text-[#E3CDA4] font-semibold">
+                    V · Attached Documentation Vault
+                  </h4>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setStage("editorial_profile")}
+                  className="text-[9.5px] uppercase tracking-[0.18em] text-[#C5A059] hover:text-[#FFF4D6] transition-colors cursor-pointer"
+                >
+                  {documentItems.filter((d) => d.uploaded).length} / {documentItems.length} Attached · Manage
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {documentItems.map((doc, idx) => (
+                  <div
+                    key={idx}
+                    className={cn(
+                      "flex items-center gap-3 px-3.5 py-2.5 rounded-[2px] border transition-all",
+                      doc.uploaded
+                        ? "bg-[#C5A059]/[0.07] border-[#C5A059]/35"
+                        : "bg-white/[0.015] border-white/[0.07]"
+                    )}
+                  >
+                    {doc.uploaded && doc.previewUrl ? (
+                      <div className="w-9 h-9 rounded-[2px] border border-[#C5A059]/40 bg-[#040404] overflow-hidden flex items-center justify-center flex-shrink-0 p-0.5">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={doc.previewUrl}
+                          alt={doc.label}
+                          className={
+                            doc.isLogo
+                              ? "max-w-full max-h-full object-contain"
+                              : "w-full h-full object-cover object-top"
+                          }
+                        />
+                      </div>
+                    ) : doc.uploaded ? (
+                      <CheckCircle2 className="w-4 h-4 text-[#C5A059] flex-shrink-0" />
+                    ) : (
+                      <Clock className="w-4 h-4 text-white/30 flex-shrink-0" />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <span className="text-xs text-white/90 font-medium block truncate">
+                        {doc.label}
+                      </span>
+                      <span
+                        className={cn(
+                          "text-[9.5px] uppercase tracking-[0.16em] block truncate",
+                          doc.uploaded
+                            ? "text-[#E3CDA4]"
+                            : doc.required
+                              ? "text-amber-300/85"
+                              : "text-white/35"
+                        )}
+                      >
+                        {doc.uploaded
+                          ? doc.name || "Verified & Encrypted"
+                          : doc.required
+                            ? "Required File"
+                            : "Optional"}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </motion.div>
 
-        {/* ── RIGHT 4 COLUMNS: Executive Verification & Submission Console ── */}
+        {/* ── RIGHT 5 COLUMNS: Formal Editorial Declaration & Final Submit Console ── */}
         <motion.div
-          initial={isNavigatingBack ? false : { opacity: 0, x: 20 }}
+          initial={isNavigatingBack ? false : { opacity: 0, x: 18 }}
           animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.4, delay: 0.08 }}
-          className="xl:col-span-4 flex flex-col gap-4"
+          transition={{ duration: 0.4, delay: 0.06 }}
+          className="xl:col-span-5 xl:sticky xl:top-28"
         >
-          <div className="relative rounded-xl bg-gradient-to-b from-[#13110c]/95 to-[#090909]/95 backdrop-blur-2xl border border-gold-500/25 shadow-[0_25px_65px_rgba(0,0,0,0.85)] overflow-hidden">
-            {/* Top Gold Highlight */}
-            <div className="w-full h-[2px] bg-gradient-to-r from-transparent via-gold-400/80 to-transparent" />
+          <div className="relative rounded-[3px] bg-gradient-to-b from-[#110e09]/98 via-[#080807]/98 to-[#040404]/98 border border-[#C5A059]/35 shadow-[0_30px_90px_rgba(0,0,0,0.92),0_0_50px_rgba(197,160,89,0.08)] overflow-hidden">
+            {/* Top Specular Gold Highlight & 4 Corner Brackets */}
+            <div className="w-full h-[1.5px] bg-gradient-to-r from-transparent via-[#E3CDA4]/80 to-transparent" />
+            <span className="absolute top-2.5 left-2.5 w-3.5 h-3.5 border-t border-l border-[#E3CDA4]/65 pointer-events-none" />
+            <span className="absolute top-2.5 right-2.5 w-3.5 h-3.5 border-t border-r border-[#E3CDA4]/65 pointer-events-none" />
+            <span className="absolute bottom-2.5 left-2.5 w-3.5 h-3.5 border-b border-l border-[#E3CDA4]/65 pointer-events-none" />
+            <span className="absolute bottom-2.5 right-2.5 w-3.5 h-3.5 border-b border-r border-[#E3CDA4]/65 pointer-events-none" />
 
             {/* Console Header */}
             <div className="p-6 pb-5 border-b border-white/[0.08]">
-              <div className="flex items-center justify-between mb-2">
-                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-gold-500/10 border border-gold-500/25">
-                  <ShieldCheck className="w-3.5 h-3.5 text-gold-400" />
-                  <span className="text-[0.54rem] uppercase tracking-[0.22em] text-gold-300 font-semibold">
-                    Editorial Board Dispatch
-                  </span>
-                </div>
-                <span className="text-[0.55rem] font-serif text-gold-500/80 tracking-widest">
-                  JS-2026
+              <div className="flex items-center justify-between mb-3">
+                <span className="inline-flex items-center gap-2 px-3 py-1 rounded-[2px] bg-[#C5A059]/12 border border-[#C5A059]/35 text-[9.5px] uppercase tracking-[0.22em] text-[#E3CDA4] font-semibold">
+                  <Scale className="w-3.5 h-3.5 text-[#C5A059]" />
+                  Editorial Covenant
+                </span>
+                <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-[#C5A059]">
+                  {readyCount}/{readinessItems.length} Verified
                 </span>
               </div>
 
-              <h3 className="text-xl font-serif text-white tracking-wide mt-3">
-                Finalise &amp; Transmit
+              <h3 className="font-[family-name:var(--font-display-serif)] text-xl sm:text-2xl text-[#FFFFF0] tracking-[0.04em] uppercase">
+                Declaration &amp; Dispatch
               </h3>
-              <p className="text-neutral-400 text-xs font-light leading-relaxed mt-1">
-                Upon submission, your dossier is encrypted and assigned an official reference number for editorial evaluation.
+              <p className="text-white/55 text-xs font-light leading-relaxed mt-1.5">
+                Please confirm both institutional declarations below to authorise independent assessment by the Editorial Board.
               </p>
-            </div>
 
-            {/* Readiness Verification Checklist */}
-            <div className="px-6 py-4 border-b border-white/[0.07] bg-white/[0.01] space-y-2.5">
-              <span className="text-[0.52rem] uppercase tracking-[0.24em] text-neutral-400 font-semibold block mb-2">
-                Dossier Readiness Status
-              </span>
-              {[
-                {
-                  label: "Recognition Division Assigned",
-                  done: !!selectedTrack,
-                },
-                {
-                  label: "Practice Scope & Specialisations",
-                  done: displayPracticeAreas.length > 0,
-                },
-                {
-                  label: "Identity & Contact Credentials",
-                  done: !!(
-                    profileData.identity.email &&
-                    (profileData.identity.firmName ||
-                      profileData.identity.orgName ||
-                      profileData.identity.fullName)
-                  ),
-                },
-                {
-                  label: "Primary Documentation Vault",
-                  done: isFirmOrOrgTrack
-                    ? !!(fileFor("logo") || fileFor("photo"))
-                    : !!(fileFor("photo") && fileFor("cv")),
-                },
-              ].map((item, i) => (
-                <div
-                  key={i}
-                  className="flex items-center justify-between text-xs"
-                >
-                  <span className="text-neutral-300 font-light text-[0.72rem]">
-                    {item.label}
-                  </span>
-                  <span
-                    className={cn(
-                      "inline-flex items-center gap-1 text-[0.55rem] uppercase tracking-[0.18em] font-semibold",
-                      item.done ? "text-gold-400" : "text-neutral-500"
-                    )}
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    {item.done ? "Ready" : "Pending"}
-                  </span>
+              {/* Sleek Readiness Progress Bar */}
+              <div className="mt-4">
+                <div className="h-[3px] w-full bg-white/[0.07] rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-[#A8864A] via-[#E3CDA4] to-[#C5A059] transition-all duration-500"
+                    style={{ width: `${(readyCount / readinessItems.length) * 100}%` }}
+                  />
                 </div>
-              ))}
+                <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 mt-3">
+                  {readinessItems.map((item, idx) => (
+                    <div key={idx} className="flex items-center gap-1.5 text-[10.5px]">
+                      <CheckCircle2
+                        className={cn(
+                          "w-3.5 h-3.5 shrink-0",
+                          item.done ? "text-[#C5A059]" : "text-white/25"
+                        )}
+                      />
+                      <span
+                        className={cn(
+                          "truncate",
+                          item.done ? "text-white/80" : "text-white/40"
+                        )}
+                      >
+                        {item.label}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
 
-            {/* Declaration & Submit Action */}
-            <div className="p-6 space-y-5">
-              {/* Interactive Declaration Box */}
-              <label
-                onClick={() => setDeclarationAccepted(!declarationAccepted)}
+            {/* Formal Multi-Clause Declaration Ledger */}
+            <div className="p-6 space-y-3.5">
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-[10px] uppercase tracking-[0.24em] text-[#C5A059] font-semibold">
+                  Mandatory Applicant Attestation
+                </span>
+                <button
+                  type="button"
+                  onClick={toggleAllDeclarations}
+                  className="text-[9.5px] uppercase tracking-[0.18em] text-[#E3CDA4]/80 hover:text-[#FFF4D6] underline underline-offset-4 decoration-[#C5A059]/50 cursor-pointer"
+                >
+                  {declarationAccepted ? "Clear Selection" : "Accept All"}
+                </button>
+              </div>
+
+              {/* Clause 01: Accuracy & Standing */}
+              <div
+                role="checkbox"
+                aria-checked={confirmAccuracy}
+                tabIndex={0}
+                onClick={() => setConfirmAccuracy(!confirmAccuracy)}
+                onKeyDown={(e) => {
+                  if (e.key === " " || e.key === "Enter") {
+                    e.preventDefault();
+                    setConfirmAccuracy(!confirmAccuracy);
+                  }
+                }}
                 className={cn(
-                  "flex items-start gap-3.5 p-4 rounded-lg border cursor-pointer transition-all duration-300 select-none",
-                  declarationAccepted
-                    ? "bg-gold-500/[0.08] border-gold-500/40 shadow-[0_0_20px_rgba(212,175,55,0.08)]"
-                    : "bg-white/[0.02] border-white/10 hover:border-white/25"
+                  "group flex items-start gap-3.5 p-4 rounded-[2px] border cursor-pointer transition-all duration-300 select-none",
+                  confirmAccuracy
+                    ? "bg-[#C5A059]/[0.10] border-[#C5A059]/55 shadow-[0_0_24px_rgba(197,160,89,0.10)]"
+                    : "bg-[#060606] border-white/12 hover:border-[#C5A059]/35"
                 )}
               >
                 <div
                   className={cn(
-                    "w-4 h-4 rounded-[3px] border flex items-center justify-center mt-0.5 flex-shrink-0 transition-all",
-                    declarationAccepted
-                      ? "bg-gold-500 border-gold-400 text-[#050505]"
-                      : "bg-[#111] border-white/25"
+                    "w-5 h-5 rounded-[2px] border flex items-center justify-center mt-0.5 flex-shrink-0 transition-all duration-200",
+                    confirmAccuracy
+                      ? "bg-gradient-to-br from-[#E3CDA4] to-[#B69049] border-[#FFF4D6] text-[#050505] shadow-[0_0_12px_rgba(197,160,89,0.45)]"
+                      : "bg-[#0c0c0c] border-white/25 group-hover:border-[#C5A059]/60"
                   )}
                 >
-                  {declarationAccepted && (
-                    <CheckCircle className="w-3 h-3 stroke-[2.5]" />
-                  )}
+                  {confirmAccuracy && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                 </div>
-                <span className="text-[0.68rem] text-neutral-300 leading-relaxed font-light">
-                  I hereby declare that the information provided in this dossier is accurate and authorise its independent review for{" "}
-                  <strong className="text-white font-medium">
-                    The Juris Standard Index™
-                  </strong>
-                  .
-                </span>
-              </label>
+                <div className="flex-1">
+                  <span className="block text-[10px] font-semibold uppercase tracking-[0.2em] text-[#E3CDA4] mb-1">
+                    01 · Attestation of Factual Accuracy
+                  </span>
+                  <p className="text-xs text-white/75 leading-relaxed font-light">
+                    I confirm that all credentials, practice representations, and supporting files submitted in this dossier are true, accurate, and duly authorised.
+                  </p>
+                </div>
+              </div>
 
-              {/* Primary Submit Button */}
-              <button
-                onClick={handleSubmit}
-                disabled={!declarationAccepted || isSubmitting}
+              {/* Clause 02: Independent Merit Review */}
+              <div
+                role="checkbox"
+                aria-checked={confirmEditorialReview}
+                tabIndex={0}
+                onClick={() => setConfirmEditorialReview(!confirmEditorialReview)}
+                onKeyDown={(e) => {
+                  if (e.key === " " || e.key === "Enter") {
+                    e.preventDefault();
+                    setConfirmEditorialReview(!confirmEditorialReview);
+                  }
+                }}
                 className={cn(
-                  "w-full group relative flex items-center justify-center py-4 px-6 rounded-[2px] overflow-hidden transition-all duration-300 cursor-pointer",
-                  declarationAccepted && !isSubmitting
-                    ? "bg-gradient-to-r from-[#DFBD69] via-[#C5A059] to-[#DFBD69] text-[#050505] shadow-[0_10px_35px_rgba(212,175,55,0.3)] hover:shadow-[0_12px_45px_rgba(212,175,55,0.5)] hover:brightness-110"
-                    : "bg-white/[0.05] border border-white/10 text-white/35 cursor-not-allowed"
+                  "group flex items-start gap-3.5 p-4 rounded-[2px] border cursor-pointer transition-all duration-300 select-none",
+                  confirmEditorialReview
+                    ? "bg-[#C5A059]/[0.10] border-[#C5A059]/55 shadow-[0_0_24px_rgba(197,160,89,0.10)]"
+                    : "bg-[#060606] border-white/12 hover:border-[#C5A059]/35"
                 )}
               >
-                {declarationAccepted && !isSubmitting && (
-                  <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/30 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-out pointer-events-none" />
-                )}
-                <span className="relative z-10 flex items-center text-[0.68rem] uppercase tracking-[0.26em] font-bold">
-                  {isSubmitting ? (
-                    <>
-                      <div className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin mr-2.5" />
-                      Transmitting Dossier...
-                    </>
-                  ) : (
-                    <>
-                      Submit Official Dossier
-                      <ChevronRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform stroke-[2.2]" />
-                    </>
+                <div
+                  className={cn(
+                    "w-5 h-5 rounded-[2px] border flex items-center justify-center mt-0.5 flex-shrink-0 transition-all duration-200",
+                    confirmEditorialReview
+                      ? "bg-gradient-to-br from-[#E3CDA4] to-[#B69049] border-[#FFF4D6] text-[#050505] shadow-[0_0_12px_rgba(197,160,89,0.45)]"
+                      : "bg-[#0c0c0c] border-white/25 group-hover:border-[#C5A059]/60"
                   )}
-                </span>
-              </button>
+                >
+                  {confirmEditorialReview && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                </div>
+                <div className="flex-1">
+                  <span className="block text-[10px] font-semibold uppercase tracking-[0.2em] text-[#E3CDA4] mb-1">
+                    02 · Editorial Governance &amp; Registry Charter
+                  </span>
+                  <p className="text-xs text-white/75 leading-relaxed font-light">
+                    I authorise independent, non-commercial merit evaluation by the Editorial Board and publication of approved credentials in{" "}
+                    <strong className="text-white font-medium">
+                      The Juris Standard Index™
+                    </strong>
+                    .
+                  </p>
+                </div>
+              </div>
+
+              {/* Primary Transmit Action */}
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={handleSubmit}
+                  disabled={!declarationAccepted || isSubmitting}
+                  className="jf-btn-primary w-full group relative flex items-center justify-center py-4 px-6 rounded-[2px] overflow-hidden"
+                >
+                  <span className="relative z-10 flex items-center text-[11px] uppercase tracking-[0.24em] font-bold">
+                    {isSubmitting ? (
+                      <>
+                        <div className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin mr-2.5" />
+                        Transmitting Official Dossier...
+                      </>
+                    ) : (
+                      <>
+                        <ShieldCheck className="w-4 h-4 mr-2.5" />
+                        Transmit Official Dossier
+                        <ChevronRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform stroke-[2.2]" />
+                      </>
+                    )}
+                  </span>
+                </button>
+
+                {!declarationAccepted && (
+                  <p className="text-[10.5px] text-center text-[#E3CDA4]/65 mt-2.5 font-light">
+                    Tick both attestation boxes above (or click &ldquo;Accept All&rdquo;) to enable submission.
+                  </p>
+                )}
+              </div>
 
               {submitError && (
-                <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-center">
-                  <p className="text-red-400 text-xs leading-relaxed">
-                    {submitError}
-                  </p>
+                <div className="p-3.5 bg-red-500/10 border border-red-500/30 rounded-[2px] text-center">
+                  <p className="text-red-300 text-xs leading-relaxed">{submitError}</p>
                 </div>
               )}
 
-              {/* Bottom Security Note */}
-              <div className="pt-3 border-t border-white/[0.06] flex items-center justify-center gap-2 text-center">
-                <Lock className="w-3 h-3 text-gold-400/70 flex-shrink-0" />
-                <span className="text-[0.54rem] uppercase tracking-[0.2em] text-neutral-500">
-                  Confidential · 256-Bit Encrypted Transmission
+              {/* Bottom Archival Confidentiality Seal */}
+              <div className="pt-3.5 border-t border-white/[0.07] flex items-center justify-center gap-2 text-center">
+                <Lock className="w-3 h-3 text-[#C5A059]/80 flex-shrink-0" />
+                <span className="text-[9.5px] uppercase tracking-[0.22em] text-white/45">
+                  Confidential · Direct Editorial Board Transmission
                 </span>
               </div>
             </div>

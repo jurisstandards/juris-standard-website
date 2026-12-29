@@ -153,7 +153,7 @@ export function RecognitionProgrammes() {
                 </Link>
 
                 <Link
-                  href="/enter-the-index"
+                  href={`/apply/${prog.id}`}
                   className="text-[0.55rem] uppercase tracking-[0.15em] text-white/35 hover:text-white/80 transition-colors"
                 >
                   Apply &rarr;

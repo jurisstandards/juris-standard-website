@@ -19,8 +19,44 @@
 }
 
 html {
-  /* No fixed font-size — let browser zoom scale rem units correctly */
   scroll-behavior: smooth;
+  /* Responsive root rem calibration across viewport ratios (% preserves native browser zoom).
+     Delivers crisp editorial proportions at 100% browser zoom on 13"–16" laptops
+     (including 125%/150% Windows OS display scaling: 1280px, 1366px, 1440px, 1536px). */
+  font-size: 96.875%;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+@media (min-width: 1024px) and (max-width: 1439px) {
+  html {
+    font-size: 87.5%; /* 14px base on compact laptops (1280px / 1366px) */
+  }
+}
+
+@media (min-width: 1440px) and (max-width: 1799px) {
+  html {
+    font-size: 90%; /* 14.4px base — exact 90% proportion at 100% zoom on standard 1440px / 1536px laptops */
+  }
+}
+
+@media (min-width: 1800px) and (max-width: 2199px) {
+  html {
+    font-size: 93.75%; /* 15px base on 1080p desktop monitors */
+  }
+}
+
+@media (min-width: 2200px) {
+  html {
+    font-size: 100%; /* 16px base on 2K / 4K external monitors */
+  }
+}
+
+/* Short-height widescreen laptop viewports (e.g. 1366x768 or 1536x864 minus browser chrome) */
+@media (min-width: 1024px) and (max-height: 820px) {
+  html {
+    font-size: 87.5%;
+  }
 }
 
 body {

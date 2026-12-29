@@ -53,6 +53,8 @@ const FALLBACK_HOME_INSIGHTS = [
 export default function Home() {
   const isGlobeLoaded = useAppStore((state) => state.isGlobeLoaded);
   const [homeInsights, setHomeInsights] = useState(FALLBACK_HOME_INSIGHTS);
+  const [newsletterEmail, setNewsletterEmail] = useState("");
+  const [newsletterSubscribed, setNewsletterSubscribed] = useState(false);
   const [homeMagazine, setHomeMagazine] = useState<{
     show: boolean;
     issueLabel: string;
@@ -223,7 +225,7 @@ export default function Home() {
                       <ShieldCheck className="w-3 h-3 text-gold-400" strokeWidth={1.75} />
                     </div>
                     <span className="text-[0.58rem] uppercase tracking-[0.28em] text-gold-300/90 font-medium">
-                      TRUSTED BY LEGAL LEADERS IN 150+ COUNTRIES
+                      INDEPENDENT EDITORIAL RESEARCH &amp; MERIT-BASED RECOGNITION
                     </span>
                     <div className="flex-1 h-[1px] bg-gradient-to-r from-gold-500/25 via-white/5 to-transparent" />
                   </div>
@@ -286,7 +288,7 @@ export default function Home() {
               <div className="flex items-center gap-3 mb-2.5">
                 <div className="w-8 h-[1px] bg-gold-400 shadow-[0_0_8px_rgba(212,175,55,0.8)]" />
                 <span className="text-[0.6rem] uppercase tracking-[0.28em] text-gold-400 font-semibold">
-                  SIX DEFINITIVE RECOGNITION DIVISIONS · 2026 EDITION
+                  SIX DEFINITIVE RECOGNITION DIVISIONS · 2027 EDITION
                 </span>
               </div>
               <h2 className="font-serif text-3xl md:text-4xl lg:text-[2.6rem] text-white tracking-wide uppercase font-light leading-tight">
@@ -359,7 +361,7 @@ export default function Home() {
           <div className="mt-14 flex items-center justify-center gap-3 opacity-80">
             <ShieldCheck className="w-4 h-4 text-gold-400" strokeWidth={1.5} />
             <span className="text-[0.62rem] md:text-xs uppercase tracking-[0.28em] font-medium text-neutral-300">
-              INDEPENDENTLY VERIFIED · TRUSTED BY LEGAL LEADERS IN 150+ COUNTRIES
+              INDEPENDENTLY ASSESSED · NON-COMMERCIAL MERIT RECOGNITION
             </span>
           </div>
 
@@ -420,13 +422,13 @@ export default function Home() {
                    <div className="inline-flex items-center space-x-2 px-3 py-1 bg-white/5 border border-white/10 rounded-full mb-10">
                      <div className="w-1.5 h-1.5 rounded-full bg-gold-400" />
                      <span className="text-[0.6rem] font-semibold uppercase tracking-[0.2em] text-white/70">
-                       Global Report
+                       Editorial Research
                      </span>
                    </div>
                    
                    <h3 className="font-light text-4xl md:text-5xl text-white tracking-tight leading-[1.1] mb-6 max-w-md group-hover:text-gold-100 transition-all duration-200">
                      Legal Market <br/>
-                     <span className="font-serif italic text-gold-400">Overview 2024</span>
+                     <span className="font-serif italic text-gold-400">Perspectives</span>
                    </h3>
                    <p className="text-white/50 mb-12 max-w-sm text-sm leading-relaxed tracking-wide font-light">
                      Independent research on legal markets, transactions, disputes, regulatory evolution, and professional growth.
@@ -434,17 +436,17 @@ export default function Home() {
                  </div>
                  
                  <Link href="/intelligence" className="group/btn inline-flex items-center mt-8 md:mt-0 px-5 py-2 text-[14px] font-normal text-gold-300 border border-gold-500/40 bg-transparent hover:bg-gold-500/10 hover:text-gold-200 transition-colors duration-200 rounded-[1px] self-start">
-                    <span>View Full Report</span>
+                    <span>Explore Intelligence</span>
                     <span className="ml-2 transform transition-transform duration-200 group-hover/btn:translate-x-1 font-light">&rarr;</span>
                  </Link>
                </div>
             </div>
             
             <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-6">
-              <IntelligenceCard category="M&A Legal Advisory" value="Report" subtitle="Q3 Market Analysis" />
-              <IntelligenceCard category="Dispute Resolution" value="Brief" subtitle="Global Trends" />
-              <IntelligenceCard category="Cross-Border Deals" value="Insights" subtitle="Regulatory Shift" />
-              <IntelligenceCard category="Legal Innovation" value="Analysis" subtitle="AI Adoption Trends" />
+              <IntelligenceCard category="M&A Legal Advisory" value="Perspective" subtitle="Corporate & Capital" />
+              <IntelligenceCard category="Dispute Resolution" value="Briefing" subtitle="Litigation & Arbitration" />
+              <IntelligenceCard category="Cross-Border Practice" value="Insights" subtitle="Regulatory Evolution" />
+              <IntelligenceCard category="Legal Innovation" value="Analysis" subtitle="Practice Technology" />
             </div>
           </div>
         </div>
@@ -666,20 +668,40 @@ export default function Home() {
              </p>
            </div>
            
-           <div className="w-full lg:w-auto flex-1 max-w-lg flex flex-col sm:flex-row gap-0 rounded-[1px] bg-transparent border border-white/10 overflow-hidden transition-all duration-200 hover:border-gold-500/30 focus-within:border-gold-500/50">
+           <form
+             onSubmit={(e) => {
+               e.preventDefault();
+               if (newsletterEmail.trim().includes("@")) {
+                 setNewsletterSubscribed(true);
+                 setNewsletterEmail("");
+               }
+             }}
+             className="w-full lg:w-auto flex-1 max-w-lg flex flex-col sm:flex-row gap-0 rounded-[1px] bg-transparent border border-white/10 overflow-hidden transition-all duration-200 hover:border-gold-500/30 focus-within:border-gold-500/50"
+           >
              <input 
                type="email" 
-               placeholder="Enter your email address" 
-               className="flex-1 bg-transparent border-none px-4 py-3 text-sm text-white placeholder-white/40 focus:outline-none transition-all"
+               required
+               value={newsletterEmail}
+               onChange={(e) => {
+                 setNewsletterEmail(e.target.value);
+                 if (newsletterSubscribed) setNewsletterSubscribed(false);
+               }}
+               placeholder={
+                 newsletterSubscribed
+                   ? "Thank you — you are subscribed to editorial dispatches."
+                   : "Enter your email address"
+               }
+               className="flex-1 bg-transparent border-none px-4 py-3 text-sm text-white placeholder-white/45 focus:outline-none transition-all"
                suppressHydrationWarning
              />
              <button 
-               className="bg-gold-500/10 text-gold-300 font-normal text-[13px] px-8 py-3 hover:bg-gold-500/20 hover:text-gold-200 transition-colors border-l border-white/10"
+               type="submit"
+               className="bg-gold-500/10 text-gold-300 font-normal text-[13px] px-8 py-3 hover:bg-gold-500/20 hover:text-gold-200 transition-colors border-l border-white/10 cursor-pointer"
                suppressHydrationWarning
              >
-               Subscribe
+               {newsletterSubscribed ? "Subscribed ✓" : "Subscribe"}
              </button>
-           </div>
+           </form>
          </div>
       </section>
 

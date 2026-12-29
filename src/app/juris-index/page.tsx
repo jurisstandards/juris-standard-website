@@ -297,8 +297,8 @@ export default function ExploreIndexPage() {
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-gold-500/10 border border-gold-500/30 text-[0.55rem] uppercase tracking-[0.2em] text-gold-300 font-semibold">
                   <span className="w-1.5 h-1.5 rounded-full bg-gold-400 animate-pulse" />
                   {selectedCountry === "Global"
-                    ? "Global Edition · 2026"
-                    : `${selectedCountry} Jurisdiction · 2026`}
+                    ? "Global Edition · 2027"
+                    : `${selectedCountry} Jurisdiction · 2027`}
                 </span>
               </div>
 
@@ -465,7 +465,7 @@ export default function ExploreIndexPage() {
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-gold-400" />
                     <span className="text-[0.55rem] uppercase tracking-[0.2em] text-neutral-400 font-medium">
-                      150+ Jurisdictions · Verified Vault
+                      Independent Governance · Verified Registry
                     </span>
                   </div>
                   <Link

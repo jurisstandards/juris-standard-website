@@ -209,8 +209,8 @@ export default function InHouseCounselPortalPage() {
               </div>
 
               <div className="mt-12">
-                <Link href="#" className="inline-block text-[0.65rem] uppercase tracking-[0.2em] text-black bg-gold-500 hover:bg-gold-400 transition-colors px-8 py-4 font-semibold rounded-sm">
-                  VIEW ASSET GUIDELINES
+                <Link href="/methodology" className="inline-block text-[0.65rem] uppercase tracking-[0.2em] text-black bg-gold-500 hover:bg-gold-400 transition-colors px-8 py-4 font-semibold rounded-sm">
+                  VIEW RECOGNITION METHODOLOGY
                 </Link>
               </div>
             </div>

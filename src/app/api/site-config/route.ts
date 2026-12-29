@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { promises as fs } from "fs";
 import path from "path";
 import { getServiceRoleClient, supabase } from "@/lib/supabase";
+import { safeUpsertJurisRecord } from "@/lib/jurisRecordsSafe";
 import {
   DEFAULT_SITE_CONFIG,
   mergeSiteConfig,
@@ -60,22 +61,32 @@ async function verifyAdmin(req: NextRequest): Promise<boolean> {
 }
 
 export async function GET() {
-  // 1. Try reading from Supabase system config row (works across serverless instances)
+  // 1. Read from Supabase system config row via service role (or anon fallback)
   try {
-    const { data, error } = await supabase
+    const db = (() => {
+      try {
+        return getServiceRoleClient();
+      } catch {
+        return supabase;
+      }
+    })();
+
+    const { data, error } = await db
       .from("juris_records")
       .select("firmInfo")
       .eq("id", SYS_CONFIG_RECORD_ID)
       .maybeSingle();
 
     if (!error && data?.firmInfo && typeof data.firmInfo === "object") {
-      return NextResponse.json(mergeSiteConfig(data.firmInfo as Partial<SiteConfig>));
+      return NextResponse.json(
+        mergeSiteConfig(data.firmInfo as Partial<SiteConfig>)
+      );
     }
   } catch {
     // Fallback below
   }
 
-  // 2. Fallback to local file if present (e.g. offline dev), else defaults
+  // 2. Fallback to local file if present, else defaults
   const local = await readLocalFallback();
   return NextResponse.json(mergeSiteConfig(local ?? DEFAULT_SITE_CONFIG));
 }
@@ -93,14 +104,13 @@ export async function PUT(req: NextRequest) {
       updatedAt: new Date().toISOString(),
     });
 
-    // Save local copy for fast/offline dev resilience
     await writeLocalFallback(merged);
 
-    // Upsert into Supabase `juris_records` system row
+    // Schema-resilient upsert into Supabase `juris_records` system row
     let savedToCloud = false;
     try {
       const db = getServiceRoleClient();
-      const { error } = await db.from("juris_records").upsert({
+      const { error } = await safeUpsertJurisRecord(db, {
         id: SYS_CONFIG_RECORD_ID,
         recognitionId: "SYS-CONFIG",
         name: "System Site Configuration",
@@ -118,7 +128,7 @@ export async function PUT(req: NextRequest) {
         whyThisRecord: "",
         sort_order: null,
         is_visible: false,
-        firmInfo: merged,
+        firmInfo: merged as unknown as Record<string, any>,
         recognitionHistory: [],
         relatedRecords: [],
       });
@@ -129,6 +139,9 @@ export async function PUT(req: NextRequest) {
 
     return NextResponse.json({ success: true, savedToCloud, config: merged });
   } catch (err: any) {
-    return NextResponse.json({ error: err?.message || "Failed to save config" }, { status: 500 });
+    return NextResponse.json(
+      { error: err?.message || "Failed to save config" },
+      { status: 500 }
+    );
   }
 }

@@ -48,6 +48,10 @@ export interface DivisionLayoutConfig {
   visibleOnHomepage: boolean;
   homepageOrder: number;
   homepageSubtitle: string;
+  /** When false, holds/hides the entire division directory while collecting initial registrations */
+  directoryPublished?: boolean;
+  /** When true (default), automatically hides any category band that currently has 0 records */
+  hideEmptyBands?: boolean;
   bands: BandConfig[];
 }
 
@@ -153,6 +157,8 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
       visibleOnHomepage: true,
       homepageOrder: 1,
       homepageSubtitle: "Institutional Practice",
+      directoryPublished: true,
+      hideEmptyBands: true,
       bands: [
         {
           id: "principal",
@@ -203,6 +209,8 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
       visibleOnHomepage: true,
       homepageOrder: 2,
       homepageSubtitle: "M&A & Transactional",
+      directoryPublished: true,
+      hideEmptyBands: true,
       bands: [
         {
           id: "ma",
@@ -261,6 +269,8 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
       visibleOnHomepage: true,
       homepageOrder: 3,
       homepageSubtitle: "Disputes & Arbitration",
+      directoryPublished: true,
+      hideEmptyBands: true,
       bands: [
         {
           id: "principal",
@@ -308,6 +318,8 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
       visibleOnHomepage: true,
       homepageOrder: 4,
       homepageSubtitle: "Executive Influence",
+      directoryPublished: true,
+      hideEmptyBands: true,
       bands: [
         {
           id: "principal",
@@ -355,6 +367,8 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
       visibleOnHomepage: true,
       homepageOrder: 5,
       homepageSubtitle: "Next-Gen Partners",
+      directoryPublished: true,
+      hideEmptyBands: true,
       bands: [
         {
           id: "principal",
@@ -402,6 +416,8 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
       visibleOnHomepage: true,
       homepageOrder: 6,
       homepageSubtitle: "Technology & AI",
+      directoryPublished: true,
+      hideEmptyBands: true,
       bands: [
         {
           id: "principal",
@@ -462,6 +478,8 @@ export function mergeSiteConfig(saved: Partial<SiteConfig> | null | undefined): 
       });
       mergedBands.sort((a, b) => a.order - b.order);
       mergedDivisions[slug] = {
+        directoryPublished: true,
+        hideEmptyBands: true,
         ...defaultDiv,
         ...incoming,
         bands: mergedBands,

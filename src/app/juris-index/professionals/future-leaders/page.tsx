@@ -15,6 +15,7 @@ import { supabase } from "@/lib/supabase";
 import ScrollRow from "@/components/ui/ScrollRow";
 import { DEFAULT_SITE_CONFIG, fetchSiteConfigClient, DivisionLayoutConfig } from "@/lib/siteConfig";
 import { DivisionRecognitionFooterBar } from "@/components/recognition/DivisionRecognitionFooterBar";
+import { DivisionStagingNotice } from "@/components/recognition/DivisionStagingNotice";
 
 interface FutureLeaderRecord {
   id?: string;
@@ -171,6 +172,8 @@ export default function FutureLeadersTerminal() {
   }, []);
 
   const bandsWithRecords = useMemo(() => {
+    if (divConfig.directoryPublished === false) return [];
+    const autoHideEmpty = divConfig.hideEmptyBands !== false;
     const orderedCfgBands = [...divConfig.bands]
       .filter((b) => b.visible !== false)
       .sort((a, b) => a.order - b.order);
@@ -249,7 +252,7 @@ export default function FutureLeadersTerminal() {
         totalCount: allInBand.length,
         lawyers: filtered,
       };
-    });
+    }).filter((b) => !autoHideEmpty || b.totalCount > 0);
   }, [divConfig, dynamicLawyers, selectedCountry, searchQuery, location, practiceArea]);
 
   const totalLeadersCount = useMemo(
@@ -372,7 +375,7 @@ export default function FutureLeadersTerminal() {
 
               <div className="flex flex-wrap items-center gap-4 mb-9">
                 <Link
-                  href="/enter-the-index"
+                  href="/apply/future-leaders"
                   className="jf-btn-primary group inline-flex items-center justify-center gap-3 px-7 py-3.5 text-[11px] font-bold uppercase tracking-[0.22em] rounded-[2px]"
                 >
                   <span>Apply for Recognition</span>
@@ -403,21 +406,21 @@ export default function FutureLeadersTerminal() {
                   {[
                     {
                       icon: Sparkles,
-                      code: "01 · REGISTRY",
-                      title: `${totalLeadersCount} Leaders`,
-                      sub: "Verified Active Records",
+                      code: "01 · ASSESSMENT",
+                      title: "Merit-Based",
+                      sub: "Capability & Trajectory",
                     },
                     {
                       icon: ShieldCheck,
                       code: "02 · GOVERNANCE",
-                      title: "Merit-Only",
-                      sub: "Independent Council Review",
+                      title: "Independent Review",
+                      sub: "Non-Commercial Process",
                     },
                     {
                       icon: Globe,
-                      code: "03 · REACH",
-                      title: "150+ Countries",
-                      sub: "Next-Generation Benchmark",
+                      code: "03 · ARCHIVE",
+                      title: "Verified Registry",
+                      sub: "Official Digital Record",
                     },
                   ].map((item) => (
                     <div
@@ -560,6 +563,10 @@ export default function FutureLeadersTerminal() {
           2. INTERACTIVE DIRECTORY & TIER CONTROLS
       ════════════════════════════════════════════════════════════════ */}
       <section ref={directoryRef} id="directory" className="w-full bg-[#040404] relative z-10">
+        {divConfig.directoryPublished === false || bandsWithRecords.length === 0 ? (
+          <DivisionStagingNotice divisionName={divConfig.name || "Future Leaders™"} />
+        ) : (
+        <>
         <div className="border-b border-white/[0.07] bg-[#070707]/90 backdrop-blur-md">
           <div className={`${containerClasses} py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4`}>
             <div className="flex flex-wrap items-center gap-2">
@@ -759,6 +766,8 @@ export default function FutureLeadersTerminal() {
             );
           })}
         </div>
+        </>
+        )}
       </section>
 
       {/* ════════════════════════════════════════════════════════════════

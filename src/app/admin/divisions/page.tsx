@@ -2,7 +2,7 @@
 
 export const dynamic = "force-dynamic";
 
-import { Suspense, useState, useEffect, useCallback } from "react";
+import { Suspense, useState, useEffect, useCallback, useMemo } from "react";
 import { useSearchParams } from "next/navigation";
 import { authFetch } from "@/lib/authFetch";
 import {
@@ -13,20 +13,43 @@ import {
   SiteConfig,
 } from "@/lib/siteConfig";
 import {
-  ArrowUp, ArrowDown, Eye, EyeOff, Save, RotateCcw, ExternalLink,
-  Layers, Check, Loader2, Rows3, LayoutGrid, ChevronDown, Sparkles,
+  ArrowUp,
+  ArrowDown,
+  Eye,
+  EyeOff,
+  Save,
+  RotateCcw,
+  ExternalLink,
+  Layers,
+  Check,
+  Loader2,
+  Rows3,
+  LayoutGrid,
+  ChevronDown,
+  Sparkles,
+  Lock,
+  Globe,
+  Filter,
 } from "lucide-react";
 
-const DIVISION_TABS: { slug: DivisionSlug; short: string }[] = [
-  { slug: "law-firms", short: "Law Firm Excellence" },
-  { slug: "corporate-elite", short: "Corporate Elite" },
-  { slug: "litigation-masters", short: "Litigation Masters" },
-  { slug: "women-leaders", short: "Women Leaders" },
-  { slug: "future-leaders", short: "Future Leaders" },
-  { slug: "legal-innovation", short: "Legal Innovation" },
+const DIVISION_TABS: { slug: DivisionSlug; short: string; matchPrefix: string }[] = [
+  { slug: "law-firms", short: "Law Firm Excellence", matchPrefix: "law firm" },
+  { slug: "corporate-elite", short: "Corporate Elite", matchPrefix: "corporate elite" },
+  { slug: "litigation-masters", short: "Litigation Masters", matchPrefix: "litigation masters" },
+  { slug: "women-leaders", short: "Women Leaders", matchPrefix: "women leaders" },
+  { slug: "future-leaders", short: "Future Leaders", matchPrefix: "future leaders" },
+  { slug: "legal-innovation", short: "Legal Innovation", matchPrefix: "legal innovation" },
 ];
 
 const ORDINALS = ["1st", "2nd", "3rd", "4th", "5th", "6th"];
+
+function normalizeBandText(val: string | undefined | null): string {
+  return String(val || "")
+    .toLowerCase()
+    .replace(/™|®/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
 function DivisionsStudioInner() {
   const searchParams = useSearchParams();
@@ -36,6 +59,7 @@ function DivisionsStudioInner() {
     DIVISION_TABS.some((d) => d.slug === initialDiv) ? initialDiv : "law-firms"
   );
   const [config, setConfig] = useState<SiteConfig>(DEFAULT_SITE_CONFIG);
+  const [allRecords, setAllRecords] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -45,15 +69,25 @@ function DivisionsStudioInner() {
 
   const showToast = (msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast((prev) => (prev === msg ? null : prev)), 3200);
+    setTimeout(() => setToast((prev) => (prev === msg ? null : prev)), 3500);
   };
 
   const loadConfig = useCallback(async () => {
     setLoading(true);
-    const loaded = await fetchSiteConfigClient();
-    setConfig(loaded);
-    setDirty(false);
-    setLoading(false);
+    try {
+      const [loaded, recRes] = await Promise.all([
+        fetchSiteConfigClient(),
+        fetch("/api/admin/records", { cache: "no-store" }).catch(() => null),
+      ]);
+      setConfig(loaded);
+      if (recRes && recRes.ok) {
+        const rows = await recRes.json().catch(() => []);
+        if (Array.isArray(rows)) setAllRecords(rows);
+      }
+      setDirty(false);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -62,20 +96,71 @@ function DivisionsStudioInner() {
 
   const currentDiv = config.divisions[activeSlug];
   const sortedBands = [...currentDiv.bands].sort((a, b) => a.order - b.order);
+  const directoryPublished = currentDiv.directoryPublished !== false;
+  const hideEmptyBands = currentDiv.hideEmptyBands !== false;
 
-  const updateCurrentDivisionBands = (nextBands: BandConfig[]) => {
-    const normalized = nextBands.map((b, idx) => ({ ...b, order: idx + 1 }));
+  // Compute live active record counts for the active division and each band
+  const { divisionRecordsCount, bandRecordCounts } = useMemo(() => {
+    const tabMeta = DIVISION_TABS.find((t) => t.slug === activeSlug);
+    const prefix = tabMeta?.matchPrefix || activeSlug;
+    const divRows = allRecords.filter(
+      (r) =>
+        !String(r.id || "").startsWith("__sys_") &&
+        (!r.status || r.status === "active") &&
+        r.is_visible !== false &&
+        r.firmInfo?.is_visible !== false &&
+        String(r.division || "").toLowerCase().startsWith(prefix)
+    );
+
+    const counts: Record<string, number> = {};
+    currentDiv.bands.forEach((b) => {
+      counts[b.id] = 0;
+    });
+
+    if (activeSlug === "law-firms") {
+      divRows.forEach((r) => {
+        const tier = String(r.tier || "01");
+        const matched =
+          currentDiv.bands.find((b) => (b.matchTier || "01") === tier) ||
+          currentDiv.bands[0];
+        if (matched) counts[matched.id] = (counts[matched.id] || 0) + 1;
+      });
+    } else {
+      divRows.forEach((r) => {
+        const rCat = normalizeBandText(r.category);
+        const matched =
+          currentDiv.bands.find(
+            (b) =>
+              normalizeBandText(b.matchCategory) === rCat ||
+              normalizeBandText(b.title) === rCat ||
+              normalizeBandText(b.shortLabel) === rCat
+          ) || currentDiv.bands[0];
+        if (matched) counts[matched.id] = (counts[matched.id] || 0) + 1;
+      });
+    }
+
+    return { divisionRecordsCount: divRows.length, bandRecordCounts: counts };
+  }, [allRecords, activeSlug, currentDiv.bands]);
+
+  const updateCurrentDivision = (
+    patch: Partial<SiteConfig["divisions"][DivisionSlug]>
+  ) => {
     setConfig((prev) => ({
       ...prev,
       divisions: {
         ...prev.divisions,
         [activeSlug]: {
           ...prev.divisions[activeSlug],
-          bands: normalized,
+          ...patch,
         },
       },
     }));
     setDirty(true);
+  };
+
+  const updateCurrentDivisionBands = (nextBands: BandConfig[]) => {
+    const normalized = nextBands.map((b, idx) => ({ ...b, order: idx + 1 }));
+    updateCurrentDivision({ bands: normalized });
   };
 
   const moveBand = (index: number, direction: -1 | 1) => {
@@ -96,7 +181,14 @@ function DivisionsStudioInner() {
   };
 
   const patchBand = (bandId: string, patch: Partial<BandConfig>) => {
-    const next = sortedBands.map((b) => (b.id === bandId ? { ...b, ...patch } : b));
+    const next = sortedBands.map((b) =>
+      b.id === bandId ? { ...b, ...patch } : b
+    );
+    updateCurrentDivisionBands(next);
+  };
+
+  const setAllBandsVisibility = (visible: boolean) => {
+    const next = sortedBands.map((b) => ({ ...b, visible }));
     updateCurrentDivisionBands(next);
   };
 
@@ -110,7 +202,9 @@ function DivisionsStudioInner() {
       },
     }));
     setDirty(true);
-    showToast(`Reset ${defDiv.name} layout to factory defaults (click Save to publish).`);
+    showToast(
+      `Reset ${defDiv.name} layout to defaults (click Save & Publish to apply).`
+    );
   };
 
   const handleSave = async () => {
@@ -121,11 +215,12 @@ function DivisionsStudioInner() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(config),
       });
-      if (!res.ok) throw new Error((await res.json()).error || "Failed to save");
+      if (!res.ok)
+        throw new Error((await res.json()).error || "Failed to save");
       const { config: savedCfg } = await res.json();
       setConfig(savedCfg);
       setDirty(false);
-      showToast("Division band order & visibility published live!");
+      showToast("Division visibility, staging mode & band order published live!");
     } catch (e: any) {
       showToast("Error saving: " + (e?.message || String(e)));
     }
@@ -153,13 +248,13 @@ function DivisionsStudioInner() {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8 pb-6 border-b border-white/[0.08]">
         <div>
           <span className="text-[10px] uppercase tracking-[0.28em] text-[#C5A059] font-semibold block mb-1.5">
-            Index Architecture Control
+            Index Architecture &amp; Release Control
           </span>
           <h1 className="text-2xl md:text-3xl font-serif text-white tracking-wide">
-            Divisions &amp; Category Bands Studio
+            Divisions &amp; Category Visibility Studio
           </h1>
           <p className="text-xs text-white/50 mt-1 font-light max-w-2xl">
-            Choose which category appears 1st, 2nd or 3rd, show or hide any category band, switch between Carousel and Grid view, and customize headings on all 6 division pages.
+            Show or hide individual categories (e.g. Principal Record, Distinguished Law Firms, Rising Law Firms), automatically hide empty categories, or hold an entire division while collecting your initial 10–15 registrations.
           </p>
         </div>
 
@@ -191,18 +286,29 @@ function DivisionsStudioInner() {
               dirty ? "ring-2 ring-[#E3CDA4]/50" : ""
             }`}
           >
-            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            <span>{saving ? "Publishing..." : dirty ? "Save & Publish Changes *" : "Save Layout"}</span>
+            {saving ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Save className="w-4 h-4" />
+            )}
+            <span>
+              {saving
+                ? "Publishing..."
+                : dirty
+                  ? "Save & Publish Changes *"
+                  : "Save Layout"}
+            </span>
           </button>
         </div>
       </div>
 
       {/* 6 Division Selector Tabs */}
-      <div className="flex flex-wrap items-center gap-2 mb-8">
+      <div className="flex flex-wrap items-center gap-2 mb-7">
         {DIVISION_TABS.map((tab) => {
           const isAct = activeSlug === tab.slug;
           const d = config.divisions[tab.slug];
-          const vis = d.bands.filter((b) => b.visible).length;
+          const vis = d.bands.filter((b) => b.visible !== false).length;
+          const isHeld = d.directoryPublished === false;
           return (
             <button
               key={tab.slug}
@@ -220,14 +326,152 @@ function DivisionsStudioInner() {
               <span>{tab.short}</span>
               <span
                 className={`text-[9.5px] px-1.5 py-0.5 rounded-[2px] ${
-                  isAct ? "bg-[#C5A059]/30 text-[#F3EADA]" : "bg-white/[0.05] text-white/40"
+                  isHeld
+                    ? "bg-amber-500/20 text-amber-300"
+                    : isAct
+                      ? "bg-[#C5A059]/30 text-[#F3EADA]"
+                      : "bg-white/[0.05] text-white/40"
                 }`}
               >
-                {vis}/{d.bands.length}
+                {isHeld ? "HELD" : `${vis}/${d.bands.length}`}
               </span>
             </button>
           );
         })}
+      </div>
+
+      {/* ════════════════════════════════════════════════════════════════
+          NEW: PUBLIC DIRECTORY RELEASE & EMPTY-SECTION VISIBILITY CONTROLS
+      ════════════════════════════════════════════════════════════════ */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+        {/* Control 1: Publish Now vs Hold Until 10–15 Registrations Are Collected */}
+        <div
+          className={`p-5 rounded-[3px] border transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+            directoryPublished
+              ? "bg-[#0a0a0a] border-emerald-500/25"
+              : "bg-amber-500/[0.06] border-amber-500/40"
+          }`}
+        >
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              {directoryPublished ? (
+                <Globe className="w-4 h-4 text-emerald-400" />
+              ) : (
+                <Lock className="w-4 h-4 text-amber-300" />
+              )}
+              <span className="text-xs font-bold uppercase tracking-[0.18em] text-white">
+                Directory Release Mode ({divisionRecordsCount} Active Records)
+              </span>
+            </div>
+            <p className="text-[11px] text-white/55 font-light leading-relaxed">
+              {directoryPublished
+                ? "Public cards are LIVE on this division page. Switch to Hold Mode if you want to collect 10–15 registrations before revealing the directory."
+                : "HOLD / STAGING MODE ACTIVE — All category sections and cards are hidden on the live page while you collect registrations."}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              updateCurrentDivision({
+                directoryPublished: !directoryPublished,
+              })
+            }
+            className={`shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-[2px] text-[10.5px] font-bold uppercase tracking-[0.16em] border transition-all cursor-pointer ${
+              directoryPublished
+                ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25"
+                : "bg-amber-500/15 border-amber-500/45 text-amber-200 hover:bg-amber-500/25"
+            }`}
+          >
+            {directoryPublished ? (
+              <>
+                <Eye className="w-3.5 h-3.5" />
+                <span>Live on Website</span>
+              </>
+            ) : (
+              <>
+                <Lock className="w-3.5 h-3.5" />
+                <span>Held (Staging)</span>
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* Control 2: Auto-Hide Empty Categories (0 Records) */}
+        <div className="p-5 rounded-[3px] border border-white/12 bg-[#0a0a0a] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <Filter className="w-4 h-4 text-[#C5A059]" />
+              <span className="text-xs font-bold uppercase tracking-[0.18em] text-white">
+                Auto-Hide Empty Categories (0 Records)
+              </span>
+            </div>
+            <p className="text-[11px] text-white/55 font-light leading-relaxed">
+              {hideEmptyBands
+                ? "Enabled: Any category with 0 registrations is automatically hidden on the website so empty sections never appear."
+                : "Disabled: Even categories with 0 records will show their heading on the website if marked Shown below."}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              updateCurrentDivision({
+                hideEmptyBands: !hideEmptyBands,
+              })
+            }
+            className={`shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-[2px] text-[10.5px] font-bold uppercase tracking-[0.16em] border transition-all cursor-pointer ${
+              hideEmptyBands
+                ? "bg-[#C5A059]/18 border-[#C5A059]/55 text-[#E3CDA4] hover:bg-[#C5A059]/28"
+                : "bg-white/[0.04] border-white/15 text-white/55 hover:text-white"
+            }`}
+          >
+            <span>{hideEmptyBands ? "Auto-Hide ON" : "Auto-Hide OFF"}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Direct Application Link Hub (forward to candidates) */}
+      <div className="mb-6 p-5 rounded-[3px] border border-[#C5A059]/30 bg-[#0a0a0a] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="min-w-0">
+          <span className="text-[10px] uppercase tracking-[0.24em] text-[#C5A059] font-semibold block mb-1">
+            Direct Application Link · {currentDiv.name}
+          </span>
+          <code className="block text-xs text-[#E3CDA4] break-all">
+            {typeof window !== "undefined" ? window.location.origin : ""}/apply/{activeSlug}
+          </code>
+          <p className="text-[11px] text-white/45 mt-1 font-light">
+            Forward this link — the candidate can register or sign in on the same page and lands directly in this division&apos;s form.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={async () => {
+              await navigator.clipboard.writeText(`${window.location.origin}/apply/${activeSlug}`);
+              showToast("Direct application link copied.");
+            }}
+            className="px-4 py-2.5 border border-[#C5A059]/45 bg-[#C5A059]/10 hover:bg-[#C5A059]/20 text-[#E3CDA4] text-[10.5px] font-semibold uppercase tracking-[0.16em] rounded-[2px] cursor-pointer"
+          >
+            Copy Link
+          </button>
+          <a
+            href={`/apply/${activeSlug}`}
+            target="_blank"
+            rel="noreferrer"
+            className="px-4 py-2.5 border border-white/15 hover:border-[#C5A059]/50 text-white/75 hover:text-white text-[10.5px] uppercase tracking-[0.16em] rounded-[2px]"
+          >
+            Open
+          </a>
+          <a
+            href="/apply"
+            target="_blank"
+            rel="noreferrer"
+            className="px-4 py-2.5 border border-white/15 hover:border-[#C5A059]/50 text-white/75 hover:text-white text-[10.5px] uppercase tracking-[0.16em] rounded-[2px]"
+          >
+            All 6 Links
+          </a>
+        </div>
       </div>
 
       {/* Division Hero Text Customizer (Collapsible) */}
@@ -264,16 +508,9 @@ function DivisionsStudioInner() {
               <input
                 type="text"
                 value={currentDiv.heroEyebrow}
-                onChange={(e) => {
-                  setConfig((prev) => ({
-                    ...prev,
-                    divisions: {
-                      ...prev.divisions,
-                      [activeSlug]: { ...prev.divisions[activeSlug], heroEyebrow: e.target.value },
-                    },
-                  }));
-                  setDirty(true);
-                }}
+                onChange={(e) =>
+                  updateCurrentDivision({ heroEyebrow: e.target.value })
+                }
                 className="w-full bg-[#050505] border border-white/15 focus:border-[#C5A059]/60 rounded-[2px] px-3.5 py-2.5 text-xs text-white focus:outline-none"
               />
             </div>
@@ -285,19 +522,9 @@ function DivisionsStudioInner() {
               <input
                 type="text"
                 value={currentDiv.homepageSubtitle}
-                onChange={(e) => {
-                  setConfig((prev) => ({
-                    ...prev,
-                    divisions: {
-                      ...prev.divisions,
-                      [activeSlug]: {
-                        ...prev.divisions[activeSlug],
-                        homepageSubtitle: e.target.value,
-                      },
-                    },
-                  }));
-                  setDirty(true);
-                }}
+                onChange={(e) =>
+                  updateCurrentDivision({ homepageSubtitle: e.target.value })
+                }
                 className="w-full bg-[#050505] border border-white/15 focus:border-[#C5A059]/60 rounded-[2px] px-3.5 py-2.5 text-xs text-white focus:outline-none"
               />
             </div>
@@ -309,16 +536,9 @@ function DivisionsStudioInner() {
               <textarea
                 rows={2}
                 value={currentDiv.heroSubtitle}
-                onChange={(e) => {
-                  setConfig((prev) => ({
-                    ...prev,
-                    divisions: {
-                      ...prev.divisions,
-                      [activeSlug]: { ...prev.divisions[activeSlug], heroSubtitle: e.target.value },
-                    },
-                  }));
-                  setDirty(true);
-                }}
+                onChange={(e) =>
+                  updateCurrentDivision({ heroSubtitle: e.target.value })
+                }
                 className="w-full bg-[#050505] border border-white/15 focus:border-[#C5A059]/60 rounded-[2px] px-3.5 py-2.5 text-xs text-white focus:outline-none resize-y"
               />
             </div>
@@ -326,34 +546,53 @@ function DivisionsStudioInner() {
         )}
       </div>
 
-      {/* Category Bands Reorder & Visibility Studio */}
+      {/* Category Bands Reorder & Individual Show/Hide Studio */}
       <div className="bg-[#0a0a0a] border border-white/10 rounded-[3px] overflow-hidden">
-        <div className="px-6 py-4 border-b border-white/[0.08] bg-[#0c0c0c] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="px-6 py-4 border-b border-white/[0.08] bg-[#0c0c0c] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <Layers className="w-4 h-4 text-[#C5A059]" />
             <h2 className="text-xs font-bold uppercase tracking-[0.22em] text-white">
-              Category Bands Display Order &amp; Visibility ({currentDiv.name})
+              Individual Category Visibility &amp; Order ({currentDiv.name})
             </h2>
           </div>
-          <span className="text-[11px] text-white/45">
-            Top band appears <strong className="text-[#E3CDA4]">1st</strong> on the public page
-          </span>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setAllBandsVisibility(true)}
+              className="px-3 py-1.5 rounded-[2px] bg-white/[0.04] hover:bg-emerald-500/15 border border-white/10 hover:border-emerald-500/40 text-[10px] uppercase tracking-[0.16em] text-white/70 hover:text-emerald-300 transition-colors cursor-pointer"
+            >
+              Show All Sections
+            </button>
+            <button
+              type="button"
+              onClick={() => setAllBandsVisibility(false)}
+              className="px-3 py-1.5 rounded-[2px] bg-white/[0.04] hover:bg-red-500/15 border border-white/10 hover:border-red-500/35 text-[10px] uppercase tracking-[0.16em] text-white/70 hover:text-red-300 transition-colors cursor-pointer"
+            >
+              Hide All Sections
+            </button>
+          </div>
         </div>
 
         <div className="divide-y divide-white/[0.08]">
           {sortedBands.map((band, idx) => {
             const isEditing = expandedBandEdit === band.id;
+            const recCount = bandRecordCounts[band.id] || 0;
+            const isAutoHiddenEmpty =
+              band.visible && hideEmptyBands && recCount === 0;
+
             return (
               <div
                 key={band.id}
                 className={`p-5 md:p-6 transition-colors ${
-                  band.visible ? "bg-[#090909]" : "bg-[#050505]/70 opacity-65"
+                  band.visible && !isAutoHiddenEmpty
+                    ? "bg-[#090909]"
+                    : "bg-[#050505]/75 opacity-75"
                 }`}
               >
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
                   {/* Left: Position Badge + Up/Down + Band Info */}
                   <div className="flex items-start sm:items-center gap-4 min-w-0 flex-1">
-                    {/* Up / Down Stack */}
                     <div className="flex flex-col gap-1 shrink-0">
                       <button
                         type="button"
@@ -375,14 +614,15 @@ function DivisionsStudioInner() {
                       </button>
                     </div>
 
-                    {/* Direct Position Selector (1st / 2nd / 3rd...) */}
                     <div className="flex flex-col shrink-0">
                       <span className="text-[9px] uppercase tracking-[0.2em] text-white/35 mb-1">
                         Position
                       </span>
                       <select
                         value={idx}
-                        onChange={(e) => jumpBandToPosition(idx, Number(e.target.value))}
+                        onChange={(e) =>
+                          jumpBandToPosition(idx, Number(e.target.value))
+                        }
                         className="bg-[#111] border border-[#C5A059]/40 text-[#E3CDA4] text-xs font-bold uppercase tracking-wider px-3 py-2 rounded-[2px] focus:outline-none focus:border-[#C5A059] cursor-pointer"
                       >
                         {sortedBands.map((_, pIdx) => (
@@ -393,74 +633,92 @@ function DivisionsStudioInner() {
                       </select>
                     </div>
 
-                    {/* Title & Metadata */}
                     <div className="min-w-0 flex-1 pl-1">
                       <div className="flex flex-wrap items-center gap-2 mb-1">
                         <span className="text-[10px] font-semibold uppercase tracking-[0.24em] text-[#C5A059]">
                           {band.tag}
                         </span>
+                        <span
+                          className={`px-2 py-0.5 text-[9.5px] uppercase tracking-wider rounded-[2px] border ${
+                            recCount > 0
+                              ? "bg-[#C5A059]/12 border-[#C5A059]/35 text-[#E3CDA4]"
+                              : "bg-white/[0.04] border-white/10 text-white/45"
+                          }`}
+                        >
+                          {recCount} {recCount === 1 ? "Record" : "Records"}
+                        </span>
                         {!band.visible && (
                           <span className="px-2 py-0.5 text-[9.5px] uppercase tracking-widest bg-red-500/15 text-red-300 border border-red-500/30 rounded-[2px]">
-                            Hidden on Website
+                            Manually Hidden
+                          </span>
+                        )}
+                        {isAutoHiddenEmpty && (
+                          <span className="px-2 py-0.5 text-[9.5px] uppercase tracking-widest bg-amber-500/15 text-amber-300 border border-amber-500/30 rounded-[2px]">
+                            Empty · Auto-Hidden on Site
                           </span>
                         )}
                       </div>
                       <h3 className="font-serif text-lg md:text-xl text-white truncate">
                         {band.title}
                       </h3>
-                      <p className="text-xs text-white/45 truncate mt-0.5">{band.subtitle}</p>
+                      <p className="text-xs text-white/45 truncate mt-0.5">
+                        {band.subtitle}
+                      </p>
                     </div>
                   </div>
 
                   {/* Right Controls: Default View + Edit Labels + Show/Hide Toggle */}
                   <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                    {/* Default View Mode */}
                     <div className="inline-flex rounded-[2px] border border-white/10 overflow-hidden bg-[#050505]">
                       <button
                         type="button"
-                        onClick={() => patchBand(band.id, { defaultView: "carousel" })}
+                        onClick={() =>
+                          patchBand(band.id, { defaultView: "carousel" })
+                        }
                         className={`inline-flex items-center gap-1.5 px-3 py-2 text-[10px] uppercase tracking-[0.15em] cursor-pointer transition-colors ${
                           band.defaultView === "carousel"
                             ? "bg-[#C5A059]/20 text-[#E3CDA4] font-semibold"
                             : "text-white/45 hover:text-white"
                         }`}
-                        title="Default to horizontal scrolling carousel"
                       >
                         <Rows3 className="w-3.5 h-3.5" />
                         <span>Carousel</span>
                       </button>
                       <button
                         type="button"
-                        onClick={() => patchBand(band.id, { defaultView: "grid" })}
+                        onClick={() =>
+                          patchBand(band.id, { defaultView: "grid" })
+                        }
                         className={`inline-flex items-center gap-1.5 px-3 py-2 text-[10px] uppercase tracking-[0.15em] border-l border-white/10 cursor-pointer transition-colors ${
                           band.defaultView === "grid"
                             ? "bg-[#C5A059]/20 text-[#E3CDA4] font-semibold"
                             : "text-white/45 hover:text-white"
                         }`}
-                        title="Default to expanded multi-column grid"
                       >
                         <LayoutGrid className="w-3.5 h-3.5" />
                         <span>Grid</span>
                       </button>
                     </div>
 
-                    {/* Customize Text Button */}
                     <button
                       type="button"
-                      onClick={() => setExpandedBandEdit(isEditing ? null : band.id)}
+                      onClick={() =>
+                        setExpandedBandEdit(isEditing ? null : band.id)
+                      }
                       className="px-3.5 py-2 border border-white/12 hover:border-[#C5A059]/45 text-[10px] uppercase tracking-[0.16em] text-white/70 hover:text-white rounded-[2px] transition-colors cursor-pointer"
                     >
                       {isEditing ? "Close Text" : "Edit Text"}
                     </button>
 
-                    {/* Show / Hide Button */}
                     <button
                       type="button"
-                      onClick={() => patchBand(band.id, { visible: !band.visible })}
+                      onClick={() =>
+                        patchBand(band.id, { visible: !band.visible })
+                      }
                       className={`inline-flex items-center gap-2 px-4 py-2 rounded-[2px] text-[10.5px] font-semibold uppercase tracking-[0.16em] border transition-all cursor-pointer ${
                         band.visible
                           ? "bg-emerald-500/12 border-emerald-500/35 text-emerald-300 hover:bg-emerald-500/20"
-                          : "bg-white/[0.04] border-white/15 text-white/55 hover:text-white hover:border-white/30"
+                          : "bg-red-500/10 border-red-500/30 text-red-300 hover:bg-red-500/20"
                       }`}
                     >
                       {band.visible ? (
@@ -478,7 +736,6 @@ function DivisionsStudioInner() {
                   </div>
                 </div>
 
-                {/* Expandable Heading / Subtitle Editor */}
                 {isEditing && (
                   <div className="mt-5 pt-5 border-t border-white/[0.07] grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
@@ -488,7 +745,9 @@ function DivisionsStudioInner() {
                       <input
                         type="text"
                         value={band.title}
-                        onChange={(e) => patchBand(band.id, { title: e.target.value })}
+                        onChange={(e) =>
+                          patchBand(band.id, { title: e.target.value })
+                        }
                         className="w-full bg-[#050505] border border-white/15 focus:border-[#C5A059]/60 rounded-[2px] px-3 py-2 text-xs text-white focus:outline-none"
                       />
                     </div>
@@ -500,7 +759,9 @@ function DivisionsStudioInner() {
                       <input
                         type="text"
                         value={band.tag}
-                        onChange={(e) => patchBand(band.id, { tag: e.target.value })}
+                        onChange={(e) =>
+                          patchBand(band.id, { tag: e.target.value })
+                        }
                         className="w-full bg-[#050505] border border-white/15 focus:border-[#C5A059]/60 rounded-[2px] px-3 py-2 text-xs text-white focus:outline-none"
                       />
                     </div>
@@ -512,7 +773,9 @@ function DivisionsStudioInner() {
                       <input
                         type="text"
                         value={band.shortLabel}
-                        onChange={(e) => patchBand(band.id, { shortLabel: e.target.value })}
+                        onChange={(e) =>
+                          patchBand(band.id, { shortLabel: e.target.value })
+                        }
                         className="w-full bg-[#050505] border border-white/15 focus:border-[#C5A059]/60 rounded-[2px] px-3 py-2 text-xs text-white focus:outline-none"
                       />
                     </div>
@@ -524,7 +787,9 @@ function DivisionsStudioInner() {
                       <input
                         type="text"
                         value={band.subtitle}
-                        onChange={(e) => patchBand(band.id, { subtitle: e.target.value })}
+                        onChange={(e) =>
+                          patchBand(band.id, { subtitle: e.target.value })
+                        }
                         className="w-full bg-[#050505] border border-white/15 focus:border-[#C5A059]/60 rounded-[2px] px-3 py-2 text-xs text-white focus:outline-none"
                       />
                     </div>

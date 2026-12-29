@@ -9,6 +9,7 @@ import {
   fetchSiteConfigClient,
   SiteConfig,
 } from "@/lib/siteConfig";
+import { INDIA_CITIES_AND_CAPITALS } from "@/lib/jurisCities";
 import {
   ArrowRight, ShieldCheck, Globe, Landmark, Scale, Users,
   Lock, CheckCircle2, Sparkles, AlertCircle, Loader2, Building2,
@@ -439,11 +440,37 @@ export default function GlobalNetworkCharterPage() {
                       <input
                         type="text"
                         required
+                        list="juris-network-cities"
                         value={form.jurisdiction}
                         onChange={(e) => setForm({ ...form, jurisdiction: e.target.value })}
-                        placeholder="e.g. Mumbai, India / London, UK"
+                        placeholder="Search or enter city (e.g. New Delhi, Mumbai, London, Singapore)"
                         className="w-full bg-[#050505] border border-white/15 focus:border-[#C5A059]/65 rounded-[2px] px-4 py-3 text-xs text-white placeholder:text-white/30 focus:outline-none"
                       />
+                      <datalist id="juris-network-cities">
+                        {INDIA_CITIES_AND_CAPITALS.map((c) => (
+                          <option key={`in-${c}`} value={`${c}, India`} />
+                        ))}
+                        {[
+                          "London, United Kingdom",
+                          "New York, United States",
+                          "Washington, D.C., United States",
+                          "Singapore",
+                          "Dubai, United Arab Emirates",
+                          "Abu Dhabi, United Arab Emirates",
+                          "Paris, France",
+                          "Frankfurt, Germany",
+                          "Zurich, Switzerland",
+                          "Geneva, Switzerland",
+                          "Tokyo, Japan",
+                          "Central, Hong Kong SAR",
+                          "Sydney, Australia",
+                          "Toronto, Canada",
+                          "Riyadh, Saudi Arabia",
+                          "Doha, Qatar",
+                        ].map((g) => (
+                          <option key={g} value={g} />
+                        ))}
+                      </datalist>
                     </div>
 
                     <div>

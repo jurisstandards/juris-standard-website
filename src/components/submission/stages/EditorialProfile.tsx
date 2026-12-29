@@ -4,188 +4,12 @@ import { CheckCircle2, ChevronRight, UploadCloud, Edit2, ChevronLeft, AlertCircl
 import { useState, useRef, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
+import { ALL_COUNTRIES, getCityOptionsForCountry } from "@/lib/jurisCities";
 
 type SectionKey = keyof ProfileData;
 
-const allCountries = [
-  "Afghanistan", "Albania", "Algeria", "Andorra", "Angola", "Antigua and Barbuda",
-  "Argentina", "Armenia", "Australia", "Austria", "Azerbaijan",
-  "Bahamas", "Bahrain", "Bangladesh", "Barbados", "Belarus", "Belgium", "Belize",
-  "Benin", "Bhutan", "Bolivia", "Bosnia and Herzegovina", "Botswana", "Brazil",
-  "Brunei", "Bulgaria", "Burkina Faso", "Burundi",
-  "Cabo Verde", "Cambodia", "Cameroon", "Canada", "Central African Republic",
-  "Chad", "Chile", "China", "Colombia", "Comoros", "Congo (DRC)", "Congo (Republic)",
-  "Costa Rica", "Croatia", "Cuba", "Cyprus", "Czech Republic",
-  "Denmark", "Djibouti", "Dominica", "Dominican Republic",
-  "East Timor", "Ecuador", "Egypt", "El Salvador", "Equatorial Guinea", "Eritrea",
-  "Estonia", "Eswatini", "Ethiopia",
-  "Fiji", "Finland", "France",
-  "Gabon", "Gambia", "Georgia", "Germany", "Ghana", "Greece", "Grenada",
-  "Guatemala", "Guinea", "Guinea-Bissau", "Guyana",
-  "Haiti", "Honduras", "Hungary",
-  "Iceland", "India", "Indonesia", "Iran", "Iraq", "Ireland", "Israel", "Italy",
-  "Jamaica", "Japan", "Jordan",
-  "Kazakhstan", "Kenya", "Kiribati", "Kuwait", "Kyrgyzstan",
-  "Laos", "Latvia", "Lebanon", "Lesotho", "Liberia", "Libya", "Liechtenstein",
-  "Lithuania", "Luxembourg",
-  "Madagascar", "Malawi", "Malaysia", "Maldives", "Mali", "Malta", "Marshall Islands",
-  "Mauritania", "Mauritius", "Mexico", "Micronesia", "Moldova", "Monaco",
-  "Mongolia", "Montenegro", "Morocco", "Mozambique", "Myanmar",
-  "Namibia", "Nauru", "Nepal", "Netherlands", "New Zealand", "Nicaragua", "Niger",
-  "Nigeria", "North Korea", "North Macedonia", "Norway",
-  "Oman",
-  "Pakistan", "Palau", "Palestine", "Panama", "Papua New Guinea", "Paraguay", "Peru",
-  "Philippines", "Poland", "Portugal",
-  "Qatar",
-  "Romania", "Russia", "Rwanda",
-  "Saint Kitts and Nevis", "Saint Lucia", "Saint Vincent and the Grenadines", "Samoa",
-  "San Marino", "Sao Tome and Principe", "Saudi Arabia", "Senegal", "Serbia",
-  "Seychelles", "Sierra Leone", "Singapore", "Slovakia", "Slovenia", "Solomon Islands",
-  "Somalia", "South Africa", "South Korea", "South Sudan", "Spain", "Sri Lanka",
-  "Sudan", "Suriname", "Sweden", "Switzerland", "Syria",
-  "Taiwan", "Tajikistan", "Tanzania", "Thailand", "Togo", "Tonga",
-  "Trinidad and Tobago", "Tunisia", "Turkey", "Turkmenistan", "Tuvalu",
-  "Uganda", "Ukraine", "United Arab Emirates", "United Kingdom", "United States",
-  "Uruguay", "Uzbekistan",
-  "Vanuatu", "Vatican City", "Venezuela", "Vietnam",
-  "Yemen",
-  "Zambia", "Zimbabwe"
-];
-
-const getCityOptions = (country: string): string[] => {
-  const cities: Record<string, string[]> = {
-    "Afghanistan": ["Kabul", "Kandahar", "Herat", "Mazar-i-Sharif"],
-    "Albania": ["Tirana", "Durrës", "Vlorë", "Shkodër"],
-    "Algeria": ["Algiers", "Oran", "Constantine", "Annaba"],
-    "Argentina": ["Buenos Aires", "Córdoba", "Rosario", "Mendoza", "Tucumán", "Mar del Plata"],
-    "Armenia": ["Yerevan", "Gyumri", "Vanadzor"],
-    "Australia": ["Sydney", "Melbourne", "Brisbane", "Perth", "Adelaide", "Canberra", "Gold Coast", "Darwin"],
-    "Austria": ["Vienna", "Graz", "Linz", "Salzburg", "Innsbruck"],
-    "Azerbaijan": ["Baku", "Ganja", "Sumqayit"],
-    "Bahrain": ["Manama", "Riffa", "Muharraq"],
-    "Bangladesh": ["Dhaka", "Chittagong", "Sylhet", "Khulna", "Rajshahi"],
-    "Belgium": ["Brussels", "Antwerp", "Ghent", "Bruges", "Liège"],
-    "Bhutan": ["Thimphu", "Phuentsholing", "Punakha"],
-    "Bolivia": ["La Paz", "Santa Cruz", "Cochabamba", "Sucre"],
-    "Bosnia and Herzegovina": ["Sarajevo", "Banja Luka", "Mostar"],
-    "Botswana": ["Gaborone", "Francistown", "Maun"],
-    "Brazil": ["São Paulo", "Rio de Janeiro", "Brasília", "Salvador", "Fortaleza", "Manaus", "Curitiba", "Recife", "Porto Alegre", "Belo Horizonte"],
-    "Bulgaria": ["Sofia", "Plovdiv", "Varna", "Burgas"],
-    "Cambodia": ["Phnom Penh", "Siem Reap", "Battambang"],
-    "Cameroon": ["Yaoundé", "Douala", "Bamenda"],
-    "Canada": ["Toronto", "Vancouver", "Montreal", "Calgary", "Ottawa", "Edmonton", "Quebec City", "Winnipeg", "Halifax"],
-    "Chile": ["Santiago", "Valparaíso", "Concepción", "Antofagasta"],
-    "China": ["Beijing", "Shanghai", "Guangzhou", "Shenzhen", "Chengdu", "Chongqing", "Wuhan", "Xi'an", "Hangzhou", "Nanjing", "Tianjin"],
-    "Colombia": ["Bogotá", "Medellín", "Cali", "Barranquilla", "Cartagena"],
-    "Costa Rica": ["San José", "Alajuela", "Cartago"],
-    "Croatia": ["Zagreb", "Split", "Rijeka", "Dubrovnik"],
-    "Cuba": ["Havana", "Santiago de Cuba", "Holguín"],
-    "Cyprus": ["Nicosia", "Limassol", "Larnaca", "Paphos"],
-    "Czech Republic": ["Prague", "Brno", "Ostrava", "Plzeň"],
-    "Denmark": ["Copenhagen", "Aarhus", "Odense", "Aalborg"],
-    "Dominican Republic": ["Santo Domingo", "Santiago de los Caballeros"],
-    "Ecuador": ["Quito", "Guayaquil", "Cuenca"],
-    "Egypt": ["Cairo", "Alexandria", "Giza", "Luxor", "Aswan", "Port Said"],
-    "Estonia": ["Tallinn", "Tartu", "Narva"],
-    "Ethiopia": ["Addis Ababa", "Dire Dawa", "Gondar", "Mekelle"],
-    "Finland": ["Helsinki", "Espoo", "Tampere", "Turku", "Oulu"],
-    "France": ["Paris", "Lyon", "Marseille", "Toulouse", "Bordeaux", "Nice", "Nantes", "Strasbourg", "Lille"],
-    "Georgia": ["Tbilisi", "Kutaisi", "Batumi"],
-    "Germany": ["Berlin", "Hamburg", "Munich", "Frankfurt", "Cologne", "Düsseldorf", "Stuttgart", "Leipzig", "Dresden", "Bonn"],
-    "Ghana": ["Accra", "Kumasi", "Tamale", "Takoradi"],
-    "Greece": ["Athens", "Thessaloniki", "Patras", "Heraklion"],
-    "Guatemala": ["Guatemala City", "Quetzaltenango", "Escuintla"],
-    "Hungary": ["Budapest", "Debrecen", "Miskolc", "Pécs", "Győr"],
-    "Iceland": ["Reykjavik", "Akureyri"],
-    "India": ["Mumbai", "Delhi", "Bangalore", "Hyderabad", "Chennai", "Kolkata", "Pune", "Ahmedabad", "Jaipur", "Surat", "Lucknow", "Kochi", "Chandigarh", "Bhopal", "Indore", "Nagpur", "Visakhapatnam", "Coimbatore", "Gurgaon", "Noida", "Agra", "Varanasi", "Patna"],
-    "Indonesia": ["Jakarta", "Surabaya", "Bandung", "Medan", "Makassar", "Semarang", "Palembang", "Bali (Denpasar)"],
-    "Iran": ["Tehran", "Mashhad", "Isfahan", "Tabriz", "Shiraz", "Karaj"],
-    "Iraq": ["Baghdad", "Basra", "Mosul", "Erbil", "Najaf"],
-    "Ireland": ["Dublin", "Cork", "Galway", "Limerick", "Waterford"],
-    "Israel": ["Tel Aviv", "Jerusalem", "Haifa", "Be'er Sheva"],
-    "Italy": ["Rome", "Milan", "Naples", "Turin", "Florence", "Venice", "Bologna", "Genoa", "Palermo"],
-    "Jamaica": ["Kingston", "Montego Bay", "Portmore"],
-    "Japan": ["Tokyo", "Osaka", "Kyoto", "Nagoya", "Sapporo", "Fukuoka", "Yokohama", "Hiroshima", "Sendai"],
-    "Jordan": ["Amman", "Zarqa", "Irbid", "Aqaba"],
-    "Kazakhstan": ["Almaty", "Astana", "Shymkent", "Karaganda"],
-    "Kenya": ["Nairobi", "Mombasa", "Kisumu", "Nakuru"],
-    "Kuwait": ["Kuwait City", "Hawalli", "Farwaniya", "Salmiya"],
-    "Kyrgyzstan": ["Bishkek", "Osh", "Jalal-Abad"],
-    "Latvia": ["Riga", "Daugavpils", "Liepāja"],
-    "Lebanon": ["Beirut", "Tripoli", "Sidon"],
-    "Libya": ["Tripoli", "Benghazi", "Misrata"],
-    "Lithuania": ["Vilnius", "Kaunas", "Klaipėda"],
-    "Luxembourg": ["Luxembourg City", "Esch-sur-Alzette"],
-    "Malaysia": ["Kuala Lumpur", "Penang", "Johor Bahru", "Ipoh", "Kota Kinabalu", "Kuching"],
-    "Malta": ["Valletta", "Birkirkara", "Mosta"],
-    "Mauritius": ["Port Louis", "Beau Bassin-Rose Hill", "Curepipe"],
-    "Mexico": ["Mexico City", "Guadalajara", "Monterrey", "Puebla", "Tijuana", "León", "Cancún", "Mérida"],
-    "Moldova": ["Chișinău", "Tiraspol", "Bălți"],
-    "Mongolia": ["Ulaanbaatar", "Erdenet", "Darkhan"],
-    "Montenegro": ["Podgorica", "Nikšić", "Budva"],
-    "Morocco": ["Casablanca", "Rabat", "Marrakech", "Fes", "Tangier", "Agadir"],
-    "Mozambique": ["Maputo", "Beira", "Nampula"],
-    "Myanmar": ["Naypyidaw", "Yangon", "Mandalay"],
-    "Namibia": ["Windhoek", "Swakopmund", "Walvis Bay"],
-    "Nepal": ["Kathmandu", "Pokhara", "Lalitpur", "Bharatpur"],
-    "Netherlands": ["Amsterdam", "Rotterdam", "The Hague", "Utrecht", "Eindhoven"],
-    "New Zealand": ["Auckland", "Wellington", "Christchurch", "Hamilton", "Tauranga"],
-    "Nicaragua": ["Managua", "León", "Masaya"],
-    "Nigeria": ["Lagos", "Abuja", "Kano", "Port Harcourt", "Ibadan", "Benin City", "Enugu"],
-    "North Korea": ["Pyongyang", "Hamhung", "Chongjin"],
-    "Norway": ["Oslo", "Bergen", "Trondheim", "Stavanger"],
-    "Oman": ["Muscat", "Salalah", "Sohar", "Sur"],
-    "Pakistan": ["Karachi", "Lahore", "Islamabad", "Rawalpindi", "Peshawar", "Quetta", "Multan", "Faisalabad"],
-    "Palestine": ["Gaza", "Ramallah", "Nablus", "Hebron"],
-    "Panama": ["Panama City", "Colón", "David"],
-    "Papua New Guinea": ["Port Moresby", "Lae", "Mount Hagen"],
-    "Paraguay": ["Asunción", "Ciudad del Este", "Luque"],
-    "Peru": ["Lima", "Arequipa", "Trujillo", "Cusco"],
-    "Philippines": ["Manila", "Cebu City", "Davao City", "Quezon City", "Makati", "Taguig", "Pasig"],
-    "Poland": ["Warsaw", "Kraków", "Łódź", "Wrocław", "Poznań", "Gdańsk"],
-    "Portugal": ["Lisbon", "Porto", "Braga", "Funchal", "Coimbra"],
-    "Qatar": ["Doha", "Al Wakrah", "Al Rayyan"],
-    "Romania": ["Bucharest", "Cluj-Napoca", "Timișoara", "Iași", "Constanța"],
-    "Russia": ["Moscow", "Saint Petersburg", "Novosibirsk", "Yekaterinburg", "Kazan", "Nizhny Novgorod", "Vladivostok", "Samara"],
-    "Rwanda": ["Kigali", "Butare", "Gisenyi"],
-    "Saudi Arabia": ["Riyadh", "Jeddah", "Mecca", "Medina", "Dammam", "Khobar", "Tabuk"],
-    "Senegal": ["Dakar", "Thiès", "Saint-Louis"],
-    "Serbia": ["Belgrade", "Novi Sad", "Niš", "Kragujevac"],
-    "Singapore": ["Singapore"],
-    "Slovakia": ["Bratislava", "Košice", "Prešov", "Žilina"],
-    "Slovenia": ["Ljubljana", "Maribor", "Celje"],
-    "Somalia": ["Mogadishu", "Hargeisa", "Kismayo"],
-    "South Africa": ["Johannesburg", "Cape Town", "Durban", "Pretoria", "Port Elizabeth", "Bloemfontein"],
-    "South Korea": ["Seoul", "Busan", "Incheon", "Daegu", "Daejeon", "Gwangju"],
-    "South Sudan": ["Juba", "Wau", "Malakal"],
-    "Spain": ["Madrid", "Barcelona", "Valencia", "Seville", "Bilbao", "Málaga", "Zaragoza"],
-    "Sri Lanka": ["Colombo", "Kandy", "Galle", "Jaffna"],
-    "Sudan": ["Khartoum", "Omdurman", "Port Sudan"],
-    "Sweden": ["Stockholm", "Gothenburg", "Malmö", "Uppsala"],
-    "Switzerland": ["Zurich", "Geneva", "Basel", "Bern", "Lausanne"],
-    "Syria": ["Damascus", "Aleppo", "Homs", "Latakia"],
-    "Taiwan": ["Taipei", "Taichung", "Kaohsiung", "Tainan"],
-    "Tajikistan": ["Dushanbe", "Khujand", "Kulob"],
-    "Tanzania": ["Dar es Salaam", "Dodoma", "Arusha", "Mwanza"],
-    "Thailand": ["Bangkok", "Chiang Mai", "Pattaya", "Phuket", "Hat Yai"],
-    "Tunisia": ["Tunis", "Sfax", "Sousse", "Kairouan"],
-    "Turkey": ["Istanbul", "Ankara", "Izmir", "Bursa", "Antalya", "Adana", "Konya"],
-    "Turkmenistan": ["Ashgabat", "Türkmenabat", "Mary"],
-    "Uganda": ["Kampala", "Gulu", "Lira", "Mbarara"],
-    "Ukraine": ["Kyiv", "Kharkiv", "Odesa", "Dnipro", "Lviv"],
-    "United Arab Emirates": ["Dubai", "Abu Dhabi", "Sharjah", "Ajman", "Ras Al Khaimah"],
-    "United Kingdom": ["London", "Manchester", "Birmingham", "Leeds", "Edinburgh", "Glasgow", "Bristol", "Liverpool", "Sheffield", "Nottingham", "Cardiff", "Belfast"],
-    "United States": ["New York", "Los Angeles", "Chicago", "Houston", "Phoenix", "Philadelphia", "San Antonio", "San Diego", "Dallas", "San Jose", "Austin", "Jacksonville", "Washington D.C.", "San Francisco", "Seattle", "Denver", "Boston", "Atlanta", "Miami", "Las Vegas"],
-    "Uruguay": ["Montevideo", "Salto", "Paysandú"],
-    "Uzbekistan": ["Tashkent", "Samarkand", "Namangan", "Bukhara"],
-    "Venezuela": ["Caracas", "Maracaibo", "Valencia", "Barquisimeto"],
-    "Vietnam": ["Ho Chi Minh City", "Hanoi", "Da Nang", "Haiphong", "Can Tho"],
-    "Yemen": ["Sanaa", "Aden", "Taiz", "Hodeidah"],
-    "Zambia": ["Lusaka", "Ndola", "Kitwe", "Livingstone"],
-    "Zimbabwe": ["Harare", "Bulawayo", "Mutare", "Gweru"],
-  };
-  return cities[country] || [];
-};
+const allCountries = ALL_COUNTRIES;
+const getCityOptions = (country: string): string[] => getCityOptionsForCountry(country);
 
 
 export function EditorialProfile() {
@@ -781,9 +605,16 @@ function SelectInput({ label, value, onChange, options, required, placeholder }:
   const [isOpen, setIsOpen] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
 
-  const filteredOptions = (isTyping && value) 
-    ? options.filter(opt => opt.toLowerCase().includes(value.toLowerCase())) 
+  const trimmedQuery = (value || "").trim();
+  const filteredOptions = (isTyping && trimmedQuery)
+    ? options.filter((opt) => opt.toLowerCase().includes(trimmedQuery.toLowerCase()))
     : options;
+
+  const hasExactMatch = options.some(
+    (opt) => opt.toLowerCase() === trimmedQuery.toLowerCase()
+  );
+  const allowCustomEntry =
+    label.toLowerCase().includes("city") && Boolean(trimmedQuery) && !hasExactMatch;
 
   const wrapRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -802,7 +633,7 @@ function SelectInput({ label, value, onChange, options, required, placeholder }:
     <div ref={wrapRef} className="flex flex-col relative">
       <Label label={label} required={required} />
       <div className="relative">
-        <input 
+        <input
           type="text"
           autoComplete="new-password"
           name={`custom-select-${label.toLowerCase()}`}
@@ -827,24 +658,38 @@ function SelectInput({ label, value, onChange, options, required, placeholder }:
           <ChevronRight className={`w-4 h-4 text-white/40 transition-transform duration-300 ${isOpen ? 'rotate-90' : 'rotate-0'}`} />
         </div>
       </div>
-      
+
       <AnimatePresence>
-        {isOpen && filteredOptions.length > 0 && (
-          <motion.div 
+        {isOpen && (filteredOptions.length > 0 || allowCustomEntry) && (
+          <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
-            className="absolute top-[100%] left-0 right-0 mt-2 bg-[#1a1a1a] border border-white/10 rounded-md shadow-[0_10px_40px_rgba(0,0,0,0.8)] z-50 max-h-96 overflow-y-auto overflow-x-hidden [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-white/10 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-white/20"
+            className="absolute top-[100%] left-0 right-0 mt-2 bg-[#141310] border border-[#C5A059]/30 rounded-[3px] shadow-[0_16px_48px_rgba(0,0,0,0.9)] z-50 max-h-80 overflow-y-auto overflow-x-hidden [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-[#C5A059]/30 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-[#C5A059]/55"
           >
             {filteredOptions.map((opt, idx) => (
-              <div 
+              <div
                 key={idx}
-                className="px-3 py-2.5 text-sm text-white/80 hover:bg-gold-500/20 hover:text-white cursor-pointer transition-colors border-b border-white/5 last:border-none"
-                onClick={() => handleSelect(opt)}
+                className="px-3.5 py-2.5 text-sm text-white/85 hover:bg-[#C5A059]/18 hover:text-[#FFF4D6] cursor-pointer transition-colors border-b border-white/[0.05] last:border-none"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  handleSelect(opt);
+                }}
               >
                 {opt}
               </div>
             ))}
+            {allowCustomEntry && (
+              <div
+                className="px-3.5 py-2.5 text-xs uppercase tracking-[0.14em] text-[#E3CDA4] bg-[#C5A059]/10 hover:bg-[#C5A059]/22 cursor-pointer transition-colors border-t border-[#C5A059]/25"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  handleSelect(trimmedQuery);
+                }}
+              >
+                Use &ldquo;{trimmedQuery}&rdquo; as City
+              </div>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

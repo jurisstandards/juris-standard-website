@@ -452,7 +452,14 @@ function AdminRecordsInner() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+          <a
+            href="/admin/divisions"
+            className="inline-flex items-center gap-2 px-4 py-2.5 border border-[#C5A059]/35 bg-[#C5A059]/10 hover:bg-[#C5A059]/20 text-[#E3CDA4] text-[10.5px] font-semibold uppercase tracking-[0.18em] rounded-[2px] transition-colors"
+            title="Show/Hide categories (Principal, Distinguished, Rising) or hold sections"
+          >
+            <span>Category Visibility &amp; Order</span>
+          </a>
           <button
             type="button"
             onClick={fetchRecords}

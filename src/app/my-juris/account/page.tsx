@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { User, Mail, Calendar, Shield, Check, Loader2, LogOut } from "lucide-react";
+import { User, Mail, Calendar, Shield, Check, Loader2, LogOut, KeyRound, ArrowRight } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 export default function MyAccountPage() {
@@ -131,6 +132,26 @@ export default function MyAccountPage() {
             {saved ? "Saved!" : saving ? "Saving..." : "Save Changes"}
           </button>
         </div>
+      </div>
+
+      {/* Security / Update Password */}
+      <div className="border border-[#CBAA69]/15 bg-[#0a0805] p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-5 rounded-[2px] mt-2">
+        <div>
+          <p className="text-[0.55rem] uppercase tracking-[0.25em] text-[#CBAA69]/80 font-medium mb-1">
+            Password &amp; Credential Security
+          </p>
+          <p className="text-xs text-white/45 font-light leading-relaxed">
+            Update your account password at any time from our secure credential portal.
+          </p>
+        </div>
+        <Link
+          href="/reset-password"
+          className="inline-flex items-center justify-center gap-2.5 px-6 py-3 bg-[#CBAA69]/10 border border-[#CBAA69]/30 text-[#CBAA69] text-[0.55rem] font-medium uppercase tracking-[0.2em] hover:bg-[#CBAA69]/20 transition-all rounded-[1px] shrink-0"
+        >
+          <KeyRound className="w-3.5 h-3.5" />
+          <span>Change Password</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </Link>
       </div>
 
       {/* Sign out */}
