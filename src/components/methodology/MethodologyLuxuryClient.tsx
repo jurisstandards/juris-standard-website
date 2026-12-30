@@ -534,62 +534,35 @@ export function MethodologyLuxuryClient() {
               </div>
             </div>
 
-            {/* RIGHT 5 COLUMNS: Framed Charter & Seal Vitrine */}
-            <div className="lg:col-span-5">
-              <div className="relative border border-[#C5A059]/35 hover:border-[#C5A059]/60 bg-gradient-to-b from-[#0d0b08]/95 via-[#070707]/95 to-[#040404]/95 rounded-[2px] p-6 sm:p-7 shadow-[0_30px_90px_rgba(0,0,0,0.92)] transition-all">
-                <span className="absolute top-2.5 left-2.5 w-3.5 h-3.5 border-t border-l border-[#C5A059]/75 pointer-events-none" />
-                <span className="absolute top-2.5 right-2.5 w-3.5 h-3.5 border-t border-r border-[#C5A059]/75 pointer-events-none" />
-                <span className="absolute bottom-2.5 left-2.5 w-3.5 h-3.5 border-b border-l border-[#C5A059]/75 pointer-events-none" />
-                <span className="absolute bottom-2.5 right-2.5 w-3.5 h-3.5 border-b border-r border-[#C5A059]/75 pointer-events-none" />
+            {/* RIGHT 5 COLUMNS: Restored 3D Standing Seal Sculpture Showcase */}
+            <div className="lg:col-span-5 flex flex-col items-center justify-center relative">
+              {/* Subtle Architectural Concentric Halo Rings */}
+              <div className="hidden sm:block absolute w-[390px] h-[390px] xl:w-[450px] xl:h-[450px] rounded-full border border-[#C5A059]/12 pointer-events-none" />
+              <div className="hidden sm:block absolute w-[310px] h-[310px] xl:w-[360px] xl:h-[360px] rounded-full border border-dashed border-[#C5A059]/18 pointer-events-none" />
 
-                <div className="flex items-center justify-between pb-3.5 mb-5 border-b border-white/[0.08]">
-                  <span className="inline-flex items-center gap-1.5 text-[9.5px] font-mono uppercase tracking-[0.24em] text-[#C5A059]">
-                    <Sparkles className="w-3 h-3" />
-                    Core Editorial Axiom
-                  </span>
-                  <span className="px-2.5 py-0.5 rounded-[2px] bg-[#C5A059]/14 border border-[#C5A059]/35 text-[9px] uppercase tracking-[0.18em] text-[#E3CDA4] font-semibold">
-                    2027 Standard
-                  </span>
+              {/* Warm Champagne-Gold Ambient Aura Behind Standing Seal */}
+              <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_48%,rgba(212,175,55,0.20)_0%,rgba(197,160,89,0.05)_46%,transparent_72%)] pointer-events-none" />
+
+              {/* 3D Standing Seal Sculpture */}
+              <div className="group relative z-10 w-full max-w-[360px] sm:max-w-[420px] xl:max-w-[470px] flex flex-col items-center">
+                <div className="relative w-full aspect-square flex items-center justify-center">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/images/premium_seal_transparent.png"
+                    alt="The Juris Standard Standing Institutional Seal"
+                    className="w-full h-full object-contain relative z-20 drop-shadow-[0_28px_55px_rgba(0,0,0,0.95)] group-hover:scale-[1.04] transition-transform duration-700 ease-out"
+                  />
                 </div>
 
-                <div className="flex items-center gap-4 mb-5">
-                  <div className="w-20 h-20 rounded-full border border-[#C5A059]/40 bg-[#050505] p-1 flex items-center justify-center shadow-[0_0_30px_rgba(197,160,89,0.2)] shrink-0 overflow-hidden">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src="/images/premium_juris_seal.png"
-                      alt="The Juris Standard Seal"
-                      className="w-full h-full object-cover rounded-full"
-                    />
-                  </div>
-                  <div>
-                    <h2 className="font-[family-name:var(--font-display-serif)] text-lg sm:text-xl text-[#FFFFF0] tracking-[0.04em] uppercase">
-                      Merit Before Visibility
-                    </h2>
-                    <p className="font-[family-name:var(--font-editorial-serif)] italic text-sm sm:text-base text-[#E3CDA4]/85 mt-0.5">
-                      &ldquo;Recognition founded on merit. Preserved with integrity.&rdquo;
-                    </p>
-                  </div>
-                </div>
-
-                <p className="text-xs sm:text-[13px] text-white/70 font-light leading-relaxed mb-5">
-                  Recognition in The Juris Standard Index™ reflects sustained legal capability, complexity of representation, and ethical leadership—never advertising spend or commercial sponsorship.
-                </p>
-
-                {/* Clean Unclipped Chapter Quick-Jump Grid */}
-                <div className="grid grid-cols-2 gap-2 pt-4 border-t border-white/[0.08]">
-                  {CHAPTER_NAV.slice(0, 4).map((ch) => (
-                    <button
-                      key={ch.id}
-                      type="button"
-                      onClick={() => scrollToId(ch.id)}
-                      className="px-3 py-2.5 rounded-[2px] bg-white/[0.03] hover:bg-[#C5A059]/15 border border-white/10 hover:border-[#C5A059]/45 text-[9.5px] uppercase tracking-[0.15em] text-white/75 hover:text-[#E3CDA4] transition-colors cursor-pointer text-left flex items-center justify-between gap-2"
-                    >
-                      <span>
-                        {ch.num} · {ch.label}
-                      </span>
-                      <ArrowRight className="w-3 h-3 text-[#C5A059] shrink-0" />
-                    </button>
-                  ))}
+                {/* Subtle Architectural Pedestal Caption Plaque */}
+                <div className="-mt-3 relative z-20 px-6 py-3 rounded-[2px] bg-gradient-to-r from-[#0a0907]/95 via-[#110e09]/95 to-[#0a0907]/95 border border-[#C5A059]/30 shadow-[0_16px_40px_rgba(0,0,0,0.85)] text-center max-w-sm">
+                  <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-[#E3CDA4]/70 to-transparent" />
+                  <p className="font-[family-name:var(--font-editorial-serif)] italic text-sm sm:text-base text-[#E3CDA4]/90 leading-snug">
+                    &ldquo;Recognition founded on merit. Preserved with integrity.&rdquo;
+                  </p>
+                  <span className="block text-[9px] font-mono uppercase tracking-[0.24em] text-[#C5A059]/80 mt-1">
+                    Official Institutional Seal · 2027 Standard
+                  </span>
                 </div>
               </div>
             </div>

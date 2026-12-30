@@ -16,6 +16,54 @@ import { GlowingWorldMap } from "@/components/ui/GlowingWorldMap";
 import { Play, Globe, Menu, ShieldCheck, ArrowRight, Landmark, Users, Star, Award, Scale, Megaphone, Gem, Crown, TrendingUp, Zap, BookOpen } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAppStore } from "@/lib/store";
+import {
+  DEFAULT_SITE_CONFIG,
+  DivisionSlug,
+  fetchSiteConfigClient,
+  SiteConfig,
+} from "@/lib/siteConfig";
+
+const HOMEPAGE_DIVISION_CARD_META: Record<
+  DivisionSlug,
+  { number: string; topLabel: string; mainLabel: string; imageSrc: string }
+> = {
+  "law-firms": {
+    number: "01",
+    topLabel: "LAW FIRM",
+    mainLabel: "EXCELLENCE™",
+    imageSrc: "/images/trophy_law_firm.jpg?v=2",
+  },
+  "corporate-elite": {
+    number: "02",
+    topLabel: "CORPORATE",
+    mainLabel: "ELITE™",
+    imageSrc: "/images/trophy_corporate_elite.jpg?v=2",
+  },
+  "litigation-masters": {
+    number: "03",
+    topLabel: "LITIGATION",
+    mainLabel: "MASTERS™",
+    imageSrc: "/images/trophy_litigation_master.jpg?v=2",
+  },
+  "women-leaders": {
+    number: "04",
+    topLabel: "WOMEN",
+    mainLabel: "LEADERS™",
+    imageSrc: "/images/trophy_women_leaders.jpg?v=2",
+  },
+  "future-leaders": {
+    number: "05",
+    topLabel: "FUTURE",
+    mainLabel: "LEADERS™",
+    imageSrc: "/images/trophy_future_leaders.jpg?v=2",
+  },
+  "legal-innovation": {
+    number: "06",
+    topLabel: "LEGAL",
+    mainLabel: "INNOVATORS™",
+    imageSrc: "/images/trophy_legal_innovators.jpg?v=2",
+  },
+};
 
 
 
@@ -52,6 +100,7 @@ const FALLBACK_HOME_INSIGHTS = [
 
 export default function Home() {
   const isGlobeLoaded = useAppStore((state) => state.isGlobeLoaded);
+  const [siteCfg, setSiteCfg] = useState<SiteConfig>(DEFAULT_SITE_CONFIG);
   const [homeInsights, setHomeInsights] = useState(FALLBACK_HOME_INSIGHTS);
   const [newsletterEmail, setNewsletterEmail] = useState("");
   const [newsletterSubscribed, setNewsletterSubscribed] = useState(false);
@@ -75,6 +124,10 @@ export default function Home() {
   });
 
   useEffect(() => {
+    fetchSiteConfigClient()
+      .then((cfg) => setSiteCfg(cfg))
+      .catch(() => {});
+
     fetch("/api/magazine")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
@@ -276,97 +329,68 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 3. The Juris Standard Index - Premium 6-Card Layout */}
-      <section className="py-24 relative z-10 border-t border-white/[0.06] bg-gradient-to-b from-[#060504] via-[#040404] to-[#050505]">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(212,175,55,0.06)_0%,_transparent_60%)] pointer-events-none" />
-        
-        <div className="w-full px-6 md:px-12 lg:px-20 xl:px-24 2xl:px-32 max-w-[2000px] mx-auto relative">
-          
-          {/* Header Row */}
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 border-b border-white/10 pb-6 gap-6">
-            <div>
-              <div className="flex items-center gap-3 mb-2.5">
-                <div className="w-8 h-[1px] bg-gold-400 shadow-[0_0_8px_rgba(212,175,55,0.8)]" />
-                <span className="text-[0.6rem] uppercase tracking-[0.28em] text-gold-400 font-semibold">
-                  SIX DEFINITIVE RECOGNITION DIVISIONS · 2027 EDITION
+      {/* 3. The Juris Standard Index - Premium 6-Card Layout (Controlled via Admin Panel) */}
+      {siteCfg.general.showHomepageIndexSection &&
+        Object.values(siteCfg.divisions).some((d) => d.visibleOnHomepage !== false) && (
+          <section className="py-24 relative z-10 border-t border-white/[0.06] bg-gradient-to-b from-[#060504] via-[#040404] to-[#050505]">
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(212,175,55,0.06)_0%,_transparent_60%)] pointer-events-none" />
+
+            <div className="w-full px-6 md:px-12 lg:px-20 xl:px-24 2xl:px-32 max-w-[2000px] mx-auto relative">
+              {/* Header Row */}
+              <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 border-b border-white/10 pb-6 gap-6">
+                <div>
+                  <div className="flex items-center gap-3 mb-2.5">
+                    <div className="w-8 h-[1px] bg-gold-400 shadow-[0_0_8px_rgba(212,175,55,0.8)]" />
+                    <span className="text-[0.6rem] uppercase tracking-[0.28em] text-gold-400 font-semibold">
+                      DEFINITIVE RECOGNITION DIVISIONS · {siteCfg.general.editionYear || "2027"} EDITION
+                    </span>
+                  </div>
+                  <h2 className="font-serif text-3xl md:text-4xl lg:text-[2.6rem] text-white tracking-wide uppercase font-light leading-tight">
+                    THE JURIS STANDARD INDEX<sup className="text-[0.45em] ml-1 text-gold-400">™</sup>
+                  </h2>
+                </div>
+
+                <Link
+                  href="/juris-index"
+                  className="group inline-flex items-center gap-3 px-6 py-3 rounded-sm bg-gold-500/10 hover:bg-gold-500/20 border border-gold-500/35 hover:border-gold-400 text-[0.65rem] font-semibold uppercase tracking-[0.24em] text-gold-300 hover:text-gold-200 transition-all duration-300 self-start md:self-auto"
+                >
+                  EXPLORE THE INDEX
+                  <ArrowRight className="w-4 h-4 transform group-hover:translate-x-1 transition-transform" />
+                </Link>
+              </div>
+
+              {/* Premium Cards Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 xl:gap-5 w-full">
+                {Object.values(siteCfg.divisions)
+                  .filter((d) => d.visibleOnHomepage !== false)
+                  .sort((a, b) => (a.homepageOrder || 99) - (b.homepageOrder || 99))
+                  .map((div, idx) => {
+                    const cardMeta = HOMEPAGE_DIVISION_CARD_META[div.slug];
+                    if (!cardMeta) return null;
+                    return (
+                      <PremiumIndexCard
+                        key={div.slug}
+                        number={String(idx + 1).padStart(2, "0")}
+                        topLabel={cardMeta.topLabel}
+                        mainLabel={cardMeta.mainLabel}
+                        subtitle={div.homepageSubtitle || "Official Division"}
+                        href={div.publicPath}
+                        imageSrc={cardMeta.imageSrc}
+                      />
+                    );
+                  })}
+              </div>
+
+              {/* Footer Badge */}
+              <div className="mt-14 flex items-center justify-center gap-3 opacity-80">
+                <ShieldCheck className="w-4 h-4 text-gold-400" strokeWidth={1.5} />
+                <span className="text-[0.62rem] md:text-xs uppercase tracking-[0.28em] font-medium text-neutral-300">
+                  INDEPENDENTLY ASSESSED · NON-COMMERCIAL MERIT RECOGNITION
                 </span>
               </div>
-              <h2 className="font-serif text-3xl md:text-4xl lg:text-[2.6rem] text-white tracking-wide uppercase font-light leading-tight">
-                THE JURIS STANDARD INDEX<sup className="text-[0.45em] ml-1 text-gold-400">™</sup>
-              </h2>
             </div>
-            
-            <Link 
-              href="/juris-index"
-              className="group inline-flex items-center gap-3 px-6 py-3 rounded-sm bg-gold-500/10 hover:bg-gold-500/20 border border-gold-500/35 hover:border-gold-400 text-[0.65rem] font-semibold uppercase tracking-[0.24em] text-gold-300 hover:text-gold-200 transition-all duration-300 self-start md:self-auto"
-            >
-              EXPLORE THE INDEX
-              <ArrowRight className="w-4 h-4 transform group-hover:translate-x-1 transition-transform" />
-            </Link>
-          </div>
-
-          {/* Premium Cards Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 xl:gap-5 w-full">
-            <PremiumIndexCard 
-              number="01"
-              topLabel="LAW FIRM"
-              mainLabel="EXCELLENCE™"
-              subtitle="Institutional Practice"
-              href="/juris-index/law-firms"
-              imageSrc="/images/trophy_law_firm.jpg?v=2"
-            />
-            <PremiumIndexCard 
-              number="02"
-              topLabel="CORPORATE"
-              mainLabel="ELITE™"
-              subtitle="M&A & Transactional"
-              href="/juris-index/professionals/corporate-elite"
-              imageSrc="/images/trophy_corporate_elite.jpg?v=2"
-            />
-            <PremiumIndexCard 
-              number="03"
-              topLabel="LITIGATION"
-              mainLabel="MASTERS™"
-              subtitle="Disputes & Arbitration"
-              href="/juris-index/professionals/litigation-masters"
-              imageSrc="/images/trophy_litigation_master.jpg?v=2"
-            />
-            <PremiumIndexCard 
-              number="04"
-              topLabel="WOMEN"
-              mainLabel="LEADERS™"
-              subtitle="Vanguard Counsel"
-              href="/juris-index/professionals/women-leaders"
-              imageSrc="/images/trophy_women_leaders.jpg?v=2"
-            />
-            <PremiumIndexCard 
-              number="05"
-              topLabel="FUTURE"
-              mainLabel="LEADERS™"
-              subtitle="Next-Gen Partners"
-              href="/juris-index/professionals/future-leaders"
-              imageSrc="/images/trophy_future_leaders.jpg?v=2"
-            />
-            <PremiumIndexCard
-              number="06"
-              topLabel="LEGAL"
-              mainLabel="INNOVATORS™"
-              subtitle="AI & Legal Technology"
-              href="/juris-index/legal-innovation"
-              imageSrc="/images/trophy_legal_innovators.jpg?v=2"
-            />
-          </div>
-
-          {/* Footer Badge */}
-          <div className="mt-14 flex items-center justify-center gap-3 opacity-80">
-            <ShieldCheck className="w-4 h-4 text-gold-400" strokeWidth={1.5} />
-            <span className="text-[0.62rem] md:text-xs uppercase tracking-[0.28em] font-medium text-neutral-300">
-              INDEPENDENTLY ASSESSED · NON-COMMERCIAL MERIT RECOGNITION
-            </span>
-          </div>
-
-        </div>
-      </section>
+          </section>
+        )}
 
       {/* 4. Legal Intelligence */}
       <section className="py-20 relative bg-charcoal-900/40 border-y border-white/5 shadow-[inset_0_0_100px_rgba(0,0,0,0.8)] z-10">

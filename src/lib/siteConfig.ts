@@ -70,6 +70,8 @@ export interface SiteConfig {
     submissionsClosedMessage: string;
     requestAccessLabel: string;
     showRequestAccessCta: boolean;
+    /** Controls whether the 6-card "THE JURIS STANDARD INDEX™" section is displayed on the Homepage */
+    showHomepageIndexSection: boolean;
   };
   announcement: {
     enabled: boolean;
@@ -117,6 +119,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
       "Submissions for the current cycle have concluded. Please register interest for the upcoming edition.",
     requestAccessLabel: "Request Access",
     showRequestAccessCta: true,
+    showHomepageIndexSection: false,
   },
   announcement: {
     enabled: false,

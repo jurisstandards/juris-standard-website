@@ -154,7 +154,7 @@ function SiteSettingsInner() {
       {/* Tabs */}
       <div className="flex flex-wrap items-center gap-2 mb-8 border-b border-white/[0.08] pb-4">
         {[
-          { id: "navigation" as const, label: "Navbar & Announcement Ribbon" },
+          { id: "navigation" as const, label: "Homepage, Navbar & Ribbon" },
           { id: "portal" as const, label: "Submissions & Edition Settings" },
           {
             id: "network" as const,
@@ -176,9 +176,90 @@ function SiteSettingsInner() {
         ))}
       </div>
 
-      {/* TAB 1: NAVIGATION & ANNOUNCEMENT */}
+      {/* TAB 1: HOMEPAGE, NAVIGATION & ANNOUNCEMENT */}
       {tab === "navigation" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="flex flex-col gap-6">
+          {/* Homepage 6-Cards Section ("THE JURIS STANDARD INDEX™") Control */}
+          <div className="bg-[#0a0a0a] border border-[#C5A059]/30 rounded-[3px] p-6 flex flex-col gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/[0.07] pb-4">
+              <div>
+                <h2 className="text-xs font-bold uppercase tracking-[0.2em] text-white">
+                  Homepage 6-Cards Section (&ldquo;The Juris Standard Index™&rdquo;)
+                </h2>
+                <p className="text-[11px] text-white/50 mt-1 font-light">
+                  Keep this section hidden while collecting initial registrations, and unhide it in one click whenever ready (click &ldquo;Save All Settings&rdquo; above to publish).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setConfig((prev) => ({
+                    ...prev,
+                    general: {
+                      ...prev.general,
+                      showHomepageIndexSection: !prev.general.showHomepageIndexSection,
+                    },
+                  }))
+                }
+                className={`shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-[2px] text-[10.5px] font-bold uppercase tracking-[0.18em] border cursor-pointer ${
+                  config.general.showHomepageIndexSection
+                    ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
+                    : "bg-amber-500/15 border-amber-500/40 text-amber-300"
+                }`}
+              >
+                {config.general.showHomepageIndexSection ? (
+                  <>
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>Shown on Homepage (Click to Hide)</span>
+                  </>
+                ) : (
+                  <>
+                    <EyeOff className="w-3.5 h-3.5" />
+                    <span>Hidden on Homepage (Click to Unhide)</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[10px] uppercase tracking-[0.18em] text-white/45 mr-1">
+                Individual Cards:
+              </span>
+              {Object.values(config.divisions)
+                .sort((a, b) => (a.homepageOrder || 99) - (b.homepageOrder || 99))
+                .map((d) => {
+                  const shown = d.visibleOnHomepage !== false;
+                  return (
+                    <button
+                      key={d.slug}
+                      type="button"
+                      onClick={() =>
+                        setConfig((prev) => ({
+                          ...prev,
+                          divisions: {
+                            ...prev.divisions,
+                            [d.slug]: {
+                              ...prev.divisions[d.slug],
+                              visibleOnHomepage: !shown,
+                            },
+                          },
+                        }))
+                      }
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[2px] text-[10px] uppercase tracking-[0.14em] border cursor-pointer ${
+                        shown
+                          ? "bg-[#C5A059]/14 border-[#C5A059]/45 text-[#E3CDA4]"
+                          : "bg-white/[0.03] border-white/10 text-white/40 line-through"
+                      }`}
+                    >
+                      {shown ? <Eye className="w-3 h-3 text-[#C5A059]" /> : <EyeOff className="w-3 h-3" />}
+                      <span>{d.name}</span>
+                    </button>
+                  );
+                })}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Announcement Ribbon */}
           <div className="bg-[#0a0a0a] border border-white/10 rounded-[3px] p-6 flex flex-col gap-5">
             <div className="flex items-center justify-between border-b border-white/[0.07] pb-4">
@@ -394,6 +475,7 @@ function SiteSettingsInner() {
                 {config.general.showRequestAccessCta ? "CTA Button Shown" : "CTA Button Hidden"}
               </button>
             </div>
+          </div>
           </div>
         </div>
       )}

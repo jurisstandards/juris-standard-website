@@ -302,6 +302,118 @@ function DivisionsStudioInner() {
         </div>
       </div>
 
+      {/* ════════════════════════════════════════════════════════════════
+          HOMEPAGE 6-CARDS INDEX SECTION ("THE JURIS STANDARD INDEX™") MASTER CONTROL
+      ════════════════════════════════════════════════════════════════ */}
+      <div
+        className={`mb-7 p-5 rounded-[3px] border transition-colors ${
+          config.general.showHomepageIndexSection
+            ? "bg-[#0a0a0a] border-emerald-500/30"
+            : "bg-amber-500/[0.06] border-amber-500/35"
+        }`}
+      >
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-white/[0.07]">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Sparkles className="w-4 h-4 text-[#C5A059]" />
+              <span className="text-xs font-bold uppercase tracking-[0.18em] text-white">
+                Homepage 6-Cards Section (&ldquo;The Juris Standard Index™&rdquo;)
+              </span>
+              <span
+                className={`px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-widest rounded-[2px] border ${
+                  config.general.showHomepageIndexSection
+                    ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
+                    : "bg-amber-500/15 border-amber-500/40 text-amber-300"
+                }`}
+              >
+                {config.general.showHomepageIndexSection
+                  ? "Visible on Homepage"
+                  : "Hidden on Homepage"}
+              </span>
+            </div>
+            <p className="text-[11px] text-white/55 font-light leading-relaxed max-w-3xl">
+              {config.general.showHomepageIndexSection
+                ? "The 6 division cards are currently visible on the public Homepage. Click the button on the right to hide this section while collecting registrations."
+                : "This 6-card Homepage section is currently hidden from visitors until you have sufficient registrations. Click 'Unhide on Homepage' whenever you are ready to display it (then click Save & Publish)."}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setConfig((prev) => ({
+                ...prev,
+                general: {
+                  ...prev.general,
+                  showHomepageIndexSection: !prev.general.showHomepageIndexSection,
+                },
+              }));
+              setDirty(true);
+            }}
+            className={`shrink-0 inline-flex items-center gap-2 px-5 py-2.5 rounded-[2px] text-[10.5px] font-bold uppercase tracking-[0.18em] border transition-all cursor-pointer ${
+              config.general.showHomepageIndexSection
+                ? "bg-white/[0.04] border-white/20 text-white/80 hover:bg-red-500/15 hover:border-red-500/40 hover:text-red-200"
+                : "bg-emerald-500/18 border-emerald-500/45 text-emerald-200 hover:bg-emerald-500/28"
+            }`}
+          >
+            {config.general.showHomepageIndexSection ? (
+              <>
+                <EyeOff className="w-3.5 h-3.5" />
+                <span>Hide Section on Homepage</span>
+              </>
+            ) : (
+              <>
+                <Eye className="w-3.5 h-3.5" />
+                <span>Unhide on Homepage</span>
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* Individual Card Toggles for Homepage */}
+        <div className="pt-3.5 flex flex-wrap items-center gap-2">
+          <span className="text-[10px] uppercase tracking-[0.18em] text-white/45 mr-1">
+            Homepage Cards Included:
+          </span>
+          {DIVISION_TABS.map((t) => {
+            const d = config.divisions[t.slug];
+            const cardShown = d.visibleOnHomepage !== false;
+            return (
+              <button
+                key={`hp-${t.slug}`}
+                type="button"
+                onClick={() => {
+                  setConfig((prev) => ({
+                    ...prev,
+                    divisions: {
+                      ...prev.divisions,
+                      [t.slug]: {
+                        ...prev.divisions[t.slug],
+                        visibleOnHomepage: !cardShown,
+                      },
+                    },
+                  }));
+                  setDirty(true);
+                }}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[2px] text-[10px] uppercase tracking-[0.14em] border transition-colors cursor-pointer ${
+                  cardShown
+                    ? "bg-[#C5A059]/14 border-[#C5A059]/45 text-[#E3CDA4]"
+                    : "bg-white/[0.03] border-white/10 text-white/40 line-through"
+                }`}
+                title="Toggle whether this card is included when the Homepage 6-card section is shown"
+              >
+                {cardShown ? (
+                  <Eye className="w-3 h-3 text-[#C5A059]" />
+                ) : (
+                  <EyeOff className="w-3 h-3 text-white/35" />
+                )}
+                <span>{t.short}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* 6 Division Selector Tabs */}
       <div className="flex flex-wrap items-center gap-2 mb-7">
         {DIVISION_TABS.map((tab) => {
